@@ -170,8 +170,12 @@ func (c *Client) ListStationAccess(ctx context.Context, stationID string) ([]Sta
 	return decodeList[StationAccess](data)
 }
 
-func (c *Client) GrantStationAccess(ctx context.Context, stationID, orgID string) error {
-	_, err := c.post(ctx, "/stations/"+stationID+"/access", map[string]string{"org_id": orgID})
+func (c *Client) GrantStationAccess(ctx context.Context, stationID, orgID, role string) error {
+	body := map[string]string{"org_id": orgID}
+	if role != "" {
+		body["role"] = role
+	}
+	_, err := c.post(ctx, "/stations/"+stationID+"/access", body)
 	return err
 }
 
