@@ -480,7 +480,7 @@ func TestDownloadToFile(t *testing.T) {
 		w.Write([]byte("binary-data"))
 	})
 	dest := filepath.Join(t.TempDir(), "dl.bin")
-	err := c.DownloadStationBinary(context.Background(), "s1", "linux-amd64", dest)
+	err := c.DownloadStationBinary(context.Background(), "s1", "linux-amd64", dest, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +599,7 @@ func TestBuildStation(t *testing.T) {
 		}
 		w.Write([]byte(`{"status":"building"}`))
 	})
-	resp, err := c.BuildStation(context.Background(), "s1", "linux-amd64")
+	resp, err := c.BuildStation(context.Background(), "s1", "linux-amd64", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,7 +42,7 @@ func Example_stationWorkflow() {
 	_ = cfg
 
 	// 2. Download the built binary
-	err = c.DownloadStationBinary(ctx, "station-id", "linux-arm64", "/tmp/station-binary.zip")
+	err = c.DownloadStationBinary(ctx, "station-id", "linux-arm64", "/tmp/station-binary.zip", nil)
 	if err != nil {
 		panic(err)
 	}

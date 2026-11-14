@@ -57,11 +57,18 @@ func (c *Client) DeleteStation(ctx context.Context, id string) error {
 	return c.del(ctx, "/stations/"+id)
 }
 
-func (c *Client) BuildStation(ctx context.Context, stationID, target string) (json.RawMessage, error) {
+type BuildOpts struct {
+	ProgramID string
+	ReleaseID string
+	Version   string
+}
+
+func (c *Client) BuildStation(ctx context.Context, stationID, target string, opts *BuildOpts) (json.RawMessage, error) {
 	path := fmt.Sprintf("/stations/%s/build", stationID)
 	if target != "" {
 		path = fmt.Sprintf("/stations/%s/build/%s", stationID, target)
 	}
+	path += buildQuery(opts)
 	data, err := c.post(ctx, path, nil)
 	if err != nil {
 		return nil, err
@@ -69,12 +76,33 @@ func (c *Client) BuildStation(ctx context.Context, stationID, target string) (js
 	return json.RawMessage(data), nil
 }
 
-func (c *Client) DownloadStationBinary(ctx context.Context, stationID, target, destPath string) error {
+func (c *Client) DownloadStationBinary(ctx context.Context, stationID, target, destPath string, opts *BuildOpts) error {
 	path := fmt.Sprintf("/stations/%s/download", stationID)
 	if target != "" {
 		path = fmt.Sprintf("/stations/%s/download/%s", stationID, target)
 	}
+	path += buildQuery(opts)
 	return c.downloadToFile(ctx, path, destPath)
+}
+
+func buildQuery(opts *BuildOpts) string {
+	if opts == nil {
+		return ""
+	}
+	sep := "?"
+	q := ""
+	if opts.ProgramID != "" {
+		q += sep + "program_id=" + opts.ProgramID
+		sep = "&"
+	}
+	if opts.ReleaseID != "" {
+		q += sep + "release_id=" + opts.ReleaseID
+		sep = "&"
+	}
+	if opts.Version != "" {
+		q += sep + "version=" + opts.Version
+	}
+	return q
 }
 
 func (c *Client) GetBuildConfig(ctx context.Context, stationID string) (*BuildConfig, error) {
