@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -24,16 +25,32 @@ func TestNew(t *testing.T) {
 	if c.baseURL != "https://example.com" {
 		t.Errorf("baseURL = %q, want trailing slash stripped", c.baseURL)
 	}
-	if c.token != "tok123" {
-		t.Errorf("token = %q", c.token)
+	if c.Token() != "tok123" {
+		t.Errorf("token = %q", c.Token())
+	}
+	if c.BaseURL() != "https://example.com" {
+		t.Errorf("BaseURL = %q", c.BaseURL())
 	}
 }
 
 func TestWithTimeout(t *testing.T) {
 	c := New("https://example.com", "tok")
 	c.WithTimeout(5 * time.Second)
-	if c.httpClient.Timeout != 5*time.Second {
-		t.Errorf("timeout = %v", c.httpClient.Timeout)
+	if c.hc.Timeout != 5*time.Second {
+		t.Errorf("timeout = %v", c.hc.Timeout)
+	}
+}
+
+func TestWithUserAgent(t *testing.T) {
+	var gotUA string
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		gotUA = r.Header.Get("User-Agent")
+		w.Write([]byte("[]"))
+	})
+	c.WithUserAgent("omi-station/1.0")
+	c.ListProducts(context.Background())
+	if gotUA != "omi-station/1.0" {
+		t.Errorf("User-Agent = %q", gotUA)
 	}
 }
 
@@ -49,11 +66,27 @@ func TestAuthHeader(t *testing.T) {
 	}
 }
 
+func TestRequestID(t *testing.T) {
+	var gotID string
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		gotID = r.Header.Get("X-Request-ID")
+		w.Write([]byte("[]"))
+	})
+	c.ListProducts(context.Background())
+	if gotID == "" {
+		t.Error("X-Request-ID was empty")
+	}
+	if len(gotID) != 16 {
+		t.Errorf("X-Request-ID length = %d, want 16 hex chars", len(gotID))
+	}
+}
+
 func TestAPIError(t *testing.T) {
 	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 		json.NewEncoder(w).Encode(map[string]string{"error": "product not found"})
 	})
+	c.WithRetryPolicy(NoRetry())
 	_, err := c.GetProduct(context.Background(), "abc")
 	if err == nil {
 		t.Fatal("expected error")
@@ -64,6 +97,10 @@ func TestAPIError(t *testing.T) {
 	if !strings.Contains(err.Error(), "product not found") {
 		t.Errorf("error = %q", err.Error())
 	}
+	apiErr := err.(*APIError)
+	if apiErr.RequestID == "" {
+		t.Error("APIError.RequestID was empty")
+	}
 }
 
 func TestForbidden(t *testing.T) {
@@ -71,22 +108,56 @@ func TestForbidden(t *testing.T) {
 		w.WriteHeader(403)
 		json.NewEncoder(w).Encode(map[string]string{"error": "no access"})
 	})
+	c.WithRetryPolicy(NoRetry())
 	_, err := c.ListProducts(context.Background())
 	if !IsForbidden(err) {
 		t.Errorf("IsForbidden = false for %v", err)
 	}
 }
 
-func TestRetryOn500(t *testing.T) {
-	attempts := 0
+func TestIsRateLimited(t *testing.T) {
 	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
-		attempts++
-		if attempts < 3 {
+		w.WriteHeader(429)
+		json.NewEncoder(w).Encode(map[string]string{"error": "rate limited"})
+	})
+	c.WithRetryPolicy(NoRetry())
+	_, err := c.ListProducts(context.Background())
+	if !IsRateLimited(err) {
+		t.Errorf("IsRateLimited = false for %v", err)
+	}
+}
+
+func TestIsConflict(t *testing.T) {
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(409)
+		json.NewEncoder(w).Encode(map[string]string{"error": "duplicate"})
+	})
+	c.WithRetryPolicy(NoRetry())
+	_, err := c.ListProducts(context.Background())
+	if !IsConflict(err) {
+		t.Errorf("IsConflict = false for %v", err)
+	}
+}
+
+func TestRetryOn500(t *testing.T) {
+	var attempts int32
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&attempts, 1)
+		if n < 3 {
 			w.WriteHeader(500)
 			w.Write([]byte(`{"error":"internal"}`))
 			return
 		}
 		w.Write([]byte(`[]`))
+	})
+	c.WithRetryPolicy(&RetryPolicy{
+		MaxAttempts:  3,
+		InitialDelay: 10 * time.Millisecond,
+		MaxDelay:     100 * time.Millisecond,
+		Multiplier:   2.0,
+		RetryableStatus: func(code int) bool {
+			return code >= 500
+		},
 	})
 	products, err := c.ListProducts(context.Background())
 	if err != nil {
@@ -95,8 +166,140 @@ func TestRetryOn500(t *testing.T) {
 	if len(products) != 0 {
 		t.Errorf("got %d products", len(products))
 	}
-	if attempts != 3 {
-		t.Errorf("attempts = %d, want 3", attempts)
+	if got := atomic.LoadInt32(&attempts); got != 3 {
+		t.Errorf("attempts = %d, want 3", got)
+	}
+}
+
+func TestRetryOn429WithRetryAfter(t *testing.T) {
+	var attempts int32
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&attempts, 1)
+		if n == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(429)
+			w.Write([]byte(`{"error":"rate limited"}`))
+			return
+		}
+		w.Write([]byte(`[]`))
+	})
+	c.WithRetryPolicy(&RetryPolicy{
+		MaxAttempts:  3,
+		InitialDelay: 10 * time.Millisecond,
+		MaxDelay:     5 * time.Second,
+		Multiplier:   2.0,
+		RetryableStatus: func(code int) bool {
+			return code == 429 || code >= 500
+		},
+	})
+	start := time.Now()
+	_, err := c.ListProducts(context.Background())
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := atomic.LoadInt32(&attempts); got != 2 {
+		t.Errorf("attempts = %d, want 2", got)
+	}
+	if elapsed < 900*time.Millisecond {
+		t.Errorf("elapsed = %v, expected ≥1s from Retry-After", elapsed)
+	}
+}
+
+func TestNoRetry(t *testing.T) {
+	var attempts int32
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&attempts, 1)
+		w.WriteHeader(500)
+		w.Write([]byte(`{"error":"fail"}`))
+	})
+	c.WithRetryPolicy(NoRetry())
+	_, err := c.ListProducts(context.Background())
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if got := atomic.LoadInt32(&attempts); got != 1 {
+		t.Errorf("attempts = %d, want 1 (no retry)", got)
+	}
+}
+
+func TestRetryPOSTBody(t *testing.T) {
+	var attempts int32
+	var lastBody string
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&attempts, 1)
+		var body map[string]string
+		json.NewDecoder(r.Body).Decode(&body)
+		lastBody = body["name"]
+		if n == 1 {
+			w.WriteHeader(500)
+			w.Write([]byte(`{"error":"internal"}`))
+			return
+		}
+		w.WriteHeader(201)
+		json.NewEncoder(w).Encode(Product{ID: "new", Name: body["name"]})
+	})
+	c.WithRetryPolicy(&RetryPolicy{
+		MaxAttempts:     2,
+		InitialDelay:    10 * time.Millisecond,
+		MaxDelay:        100 * time.Millisecond,
+		Multiplier:      1.0,
+		RetryableStatus: func(code int) bool { return code >= 500 },
+	})
+	p, err := c.CreateProduct(context.Background(), "Retry Me")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if p.Name != "Retry Me" {
+		t.Errorf("name = %q", p.Name)
+	}
+	if lastBody != "Retry Me" {
+		t.Errorf("last attempt body = %q, want 'Retry Me' (body not replayed)", lastBody)
+	}
+}
+
+func TestHookOnRequestAndResponse(t *testing.T) {
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`[]`))
+	})
+	var reqMethod, reqPath string
+	var respStatus int
+	var respDuration time.Duration
+	c.WithHook(Hook{
+		OnRequest: func(req *http.Request) {
+			reqMethod = req.Method
+			reqPath = req.URL.Path
+		},
+		OnResponse: func(req *http.Request, resp *http.Response, d time.Duration, err error) {
+			respStatus = resp.StatusCode
+			respDuration = d
+		},
+	})
+	c.ListProducts(context.Background())
+	if reqMethod != "GET" {
+		t.Errorf("hook reqMethod = %q", reqMethod)
+	}
+	if !strings.HasSuffix(reqPath, "/products") {
+		t.Errorf("hook reqPath = %q", reqPath)
+	}
+	if respStatus != 200 {
+		t.Errorf("hook respStatus = %d", respStatus)
+	}
+	if respDuration <= 0 {
+		t.Errorf("hook respDuration = %v", respDuration)
+	}
+}
+
+func TestMultipleHooks(t *testing.T) {
+	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`[]`))
+	})
+	var order []string
+	c.WithHook(Hook{OnRequest: func(req *http.Request) { order = append(order, "hook1") }})
+	c.WithHook(Hook{OnRequest: func(req *http.Request) { order = append(order, "hook2") }})
+	c.ListProducts(context.Background())
+	if len(order) != 2 || order[0] != "hook1" || order[1] != "hook2" {
+		t.Errorf("hook order = %v", order)
 	}
 }
 
@@ -377,6 +580,7 @@ func TestContextCancellation(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		w.Write([]byte("[]"))
 	})
+	c.WithRetryPolicy(NoRetry())
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	_, err := c.ListProducts(ctx)
@@ -432,5 +636,86 @@ func TestListRoles(t *testing.T) {
 	}
 	if len(roles) != 2 {
 		t.Errorf("got %d roles", len(roles))
+	}
+}
+
+func TestDefaultRetryPolicy(t *testing.T) {
+	p := DefaultRetryPolicy()
+	if p.MaxAttempts != 3 {
+		t.Errorf("MaxAttempts = %d", p.MaxAttempts)
+	}
+	if p.InitialDelay != 500*time.Millisecond {
+		t.Errorf("InitialDelay = %v", p.InitialDelay)
+	}
+	if !p.Jitter {
+		t.Error("Jitter should be true by default")
+	}
+	if !p.RetryableStatus(500) {
+		t.Error("500 should be retryable")
+	}
+	if !p.RetryableStatus(429) {
+		t.Error("429 should be retryable")
+	}
+	if p.RetryableStatus(404) {
+		t.Error("404 should not be retryable")
+	}
+	if p.RetryableStatus(200) {
+		t.Error("200 should not be retryable")
+	}
+}
+
+func TestNoRetryPolicy(t *testing.T) {
+	p := NoRetry()
+	if p.MaxAttempts != 1 {
+		t.Errorf("MaxAttempts = %d, want 1", p.MaxAttempts)
+	}
+}
+
+func TestTransportBackoff(t *testing.T) {
+	tr := &transport{
+		retry: &RetryPolicy{
+			InitialDelay: 100 * time.Millisecond,
+			MaxDelay:     10 * time.Second,
+			Multiplier:   2.0,
+			Jitter:       false,
+		},
+	}
+	d1 := tr.backoff(tr.retry, 1, nil)
+	if d1 != 100*time.Millisecond {
+		t.Errorf("backoff(1) = %v, want 100ms", d1)
+	}
+	d2 := tr.backoff(tr.retry, 2, nil)
+	if d2 != 200*time.Millisecond {
+		t.Errorf("backoff(2) = %v, want 200ms", d2)
+	}
+	d3 := tr.backoff(tr.retry, 3, nil)
+	if d3 != 400*time.Millisecond {
+		t.Errorf("backoff(3) = %v, want 400ms", d3)
+	}
+}
+
+func TestTransportBackoffCap(t *testing.T) {
+	tr := &transport{
+		retry: &RetryPolicy{
+			InitialDelay: 1 * time.Second,
+			MaxDelay:     500 * time.Millisecond,
+			Multiplier:   10.0,
+			Jitter:       false,
+		},
+	}
+	d := tr.backoff(tr.retry, 5, nil)
+	if d > 500*time.Millisecond {
+		t.Errorf("backoff exceeded MaxDelay: %v", d)
+	}
+}
+
+func TestGenerateRequestID(t *testing.T) {
+	id1 := generateRequestID()
+	id2 := generateRequestID()
+	if id1 == id2 {
+		t.Error("generated same request ID twice")
+	}
+	if len(id1) != 16 {
+		t.Errorf("request ID length = %d", len(id1))
 	}
 }

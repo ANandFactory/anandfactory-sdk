@@ -4,6 +4,17 @@
 //
 //	c := anandfactory.New("https://platform.anandfactory.com", "org_abc123...")
 //	products, err := c.ListProducts(ctx)
+//
+// Configure transport behavior with builder methods:
+//
+//	c := anandfactory.New(url, token).
+//		WithRetryPolicy(anandfactory.DefaultRetryPolicy()).
+//		WithHook(anandfactory.Hook{
+//			OnResponse: func(req *http.Request, resp *http.Response, d time.Duration, err error) {
+//				log.Printf("%s %s → %d (%v)", req.Method, req.URL.Path, resp.StatusCode, d)
+//			},
+//		}).
+//		WithUserAgent("omi-test-station/1.0")
 package anandfactory
 
 import (
@@ -20,45 +31,90 @@ import (
 	"time"
 )
 
+// Client is the AnandFactory platform API client. Use New to create one.
 type Client struct {
-	baseURL    string
-	token      string
-	httpClient *http.Client
+	baseURL   string
+	transport *transport
+	hc        *http.Client
 }
 
+// New creates a client for the given server URL and auth token.
+// The token can be a platform admin token (pa_...), org token, or station token (st_...).
 func New(baseURL, token string) *Client {
+	hc := &http.Client{Timeout: 10 * time.Minute}
+	t := newTransport(token, hc.Transport)
 	return &Client{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		token:   token,
-		httpClient: &http.Client{
-			Timeout: 10 * time.Minute,
-		},
+		baseURL:   strings.TrimRight(baseURL, "/"),
+		transport: t,
+		hc:        hc,
 	}
 }
 
+// WithHTTPClient replaces the underlying http.Client.
+// The transport's base round-tripper is updated to the new client's Transport.
 func (c *Client) WithHTTPClient(hc *http.Client) *Client {
-	c.httpClient = hc
+	c.hc = hc
+	c.transport.base = hc.Transport
+	if c.transport.base == nil {
+		c.transport.base = http.DefaultTransport
+	}
 	return c
 }
 
+// WithTimeout sets the HTTP client timeout.
 func (c *Client) WithTimeout(d time.Duration) *Client {
-	c.httpClient.Timeout = d
+	c.hc.Timeout = d
 	return c
 }
 
+// WithRetryPolicy sets the retry behavior. Pass nil or NoRetry() to disable retries.
+func (c *Client) WithRetryPolicy(p *RetryPolicy) *Client {
+	if p == nil {
+		p = NoRetry()
+	}
+	c.transport.retry = p
+	return c
+}
+
+// WithHook adds a request/response hook for logging or tracing.
+// Multiple hooks are called in order of registration.
+func (c *Client) WithHook(h Hook) *Client {
+	c.transport.hooks = append(c.transport.hooks, h)
+	return c
+}
+
+// WithUserAgent sets the User-Agent header on all requests.
+func (c *Client) WithUserAgent(ua string) *Client {
+	c.transport.userAgent = ua
+	return c
+}
+
+// Token returns the auth token (for diagnostics; never log the full value).
+func (c *Client) Token() string { return c.transport.token }
+
+// BaseURL returns the configured server URL.
+func (c *Client) BaseURL() string { return c.baseURL }
+
+// APIError is returned for HTTP 4xx/5xx responses.
 type APIError struct {
 	StatusCode int
 	Message    string
 	Body       []byte
+	RequestID  string
 }
 
 func (e *APIError) Error() string {
-	if e.Message != "" {
-		return fmt.Sprintf("%s (%d)", e.Message, e.StatusCode)
+	prefix := ""
+	if e.RequestID != "" {
+		prefix = "[" + e.RequestID + "] "
 	}
-	return fmt.Sprintf("HTTP %d: %s", e.StatusCode, string(e.Body))
+	if e.Message != "" {
+		return fmt.Sprintf("%s%s (%d)", prefix, e.Message, e.StatusCode)
+	}
+	return fmt.Sprintf("%sHTTP %d: %s", prefix, e.StatusCode, string(e.Body))
 }
 
+// IsNotFound reports whether err is a 404 API error.
 func IsNotFound(err error) bool {
 	if e, ok := err.(*APIError); ok {
 		return e.StatusCode == http.StatusNotFound
@@ -66,9 +122,26 @@ func IsNotFound(err error) bool {
 	return false
 }
 
+// IsForbidden reports whether err is a 403 API error.
 func IsForbidden(err error) bool {
 	if e, ok := err.(*APIError); ok {
 		return e.StatusCode == http.StatusForbidden
+	}
+	return false
+}
+
+// IsRateLimited reports whether err is a 429 API error.
+func IsRateLimited(err error) bool {
+	if e, ok := err.(*APIError); ok {
+		return e.StatusCode == http.StatusTooManyRequests
+	}
+	return false
+}
+
+// IsConflict reports whether err is a 409 API error.
+func IsConflict(err error) bool {
+	if e, ok := err.(*APIError); ok {
+		return e.StatusCode == http.StatusConflict
 	}
 	return false
 }
@@ -78,60 +151,45 @@ func (c *Client) url(path string) string {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body io.Reader, contentType string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.url(path), body)
+	var bodyBytes []byte
+	if body != nil {
+		var err error
+		bodyBytes, err = io.ReadAll(body)
+		if err != nil {
+			return nil, fmt.Errorf("read request body: %w", err)
+		}
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, c.url(path), bytes.NewReader(bodyBytes))
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-
-	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
-		if attempt > 0 {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(time.Duration(attempt) * time.Second):
-			}
-			if body != nil {
-				if seeker, ok := body.(io.Seeker); ok {
-					seeker.Seek(0, io.SeekStart)
-				}
-			}
+	// Enable body replay on retry
+	if bodyBytes != nil {
+		req.GetBody = func() (io.ReadCloser, error) {
+			return io.NopCloser(bytes.NewReader(bodyBytes)), nil
 		}
-
-		resp, err := c.httpClient.Do(req)
-		if err != nil {
-			lastErr = fmt.Errorf("request failed: %w", err)
-			continue
-		}
-
-		data, err := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		if err != nil {
-			lastErr = fmt.Errorf("read response: %w", err)
-			continue
-		}
-
-		if resp.StatusCode >= 500 && attempt < 2 {
-			lastErr = &APIError{StatusCode: resp.StatusCode, Body: data}
-			continue
-		}
-
-		if resp.StatusCode >= 400 {
-			apiErr := &APIError{StatusCode: resp.StatusCode, Body: data}
-			var errResp struct{ Error string `json:"error"` }
-			if json.Unmarshal(data, &errResp) == nil && errResp.Error != "" {
-				apiErr.Message = errResp.Error
-			}
-			return nil, apiErr
-		}
-
-		return data, nil
 	}
-	return nil, lastErr
+
+	resp, err := c.transport.do(req)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+
+	if resp.StatusCode >= 400 {
+		return nil, parseAPIError(resp, data)
+	}
+
+	return data, nil
 }
 
 func (c *Client) get(ctx context.Context, path string) ([]byte, error) {
@@ -190,34 +248,7 @@ func (c *Client) uploadFile(ctx context.Context, path, fieldName, filePath strin
 	}
 	w.Close()
 
-	req, err := http.NewRequestWithContext(ctx, "POST", c.url(path), &buf)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("Content-Type", w.FormDataContentType())
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("upload failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	if resp.StatusCode >= 400 {
-		apiErr := &APIError{StatusCode: resp.StatusCode, Body: data}
-		var errResp struct{ Error string `json:"error"` }
-		if json.Unmarshal(data, &errResp) == nil && errResp.Error != "" {
-			apiErr.Message = errResp.Error
-		}
-		return nil, apiErr
-	}
-
-	return data, nil
+	return c.do(ctx, "POST", path, &buf, w.FormDataContentType())
 }
 
 func (c *Client) uploadMultipart(ctx context.Context, path string, files map[string]string, fields map[string]string) ([]byte, error) {
@@ -243,34 +274,7 @@ func (c *Client) uploadMultipart(ctx context.Context, path string, files map[str
 	}
 	w.Close()
 
-	req, err := http.NewRequestWithContext(ctx, "POST", c.url(path), &buf)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("Content-Type", w.FormDataContentType())
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("upload failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	if resp.StatusCode >= 400 {
-		apiErr := &APIError{StatusCode: resp.StatusCode, Body: data}
-		var errResp struct{ Error string `json:"error"` }
-		if json.Unmarshal(data, &errResp) == nil && errResp.Error != "" {
-			apiErr.Message = errResp.Error
-		}
-		return nil, apiErr
-	}
-
-	return data, nil
+	return c.do(ctx, "POST", path, &buf, w.FormDataContentType())
 }
 
 func (c *Client) downloadToFile(ctx context.Context, path, destPath string) error {
@@ -278,9 +282,8 @@ func (c *Client) downloadToFile(ctx context.Context, path, destPath string) erro
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.transport.do(req)
 	if err != nil {
 		return fmt.Errorf("download failed: %w", err)
 	}
@@ -288,7 +291,7 @@ func (c *Client) downloadToFile(ctx context.Context, path, destPath string) erro
 
 	if resp.StatusCode >= 400 {
 		data, _ := io.ReadAll(resp.Body)
-		return &APIError{StatusCode: resp.StatusCode, Body: data}
+		return parseAPIError(resp, data)
 	}
 
 	if destPath == "" {
@@ -308,6 +311,21 @@ func (c *Client) downloadToFile(ctx context.Context, path, destPath string) erro
 
 	_, err = io.Copy(out, resp.Body)
 	return err
+}
+
+func parseAPIError(resp *http.Response, data []byte) *APIError {
+	apiErr := &APIError{
+		StatusCode: resp.StatusCode,
+		Body:       data,
+		RequestID:  resp.Request.Header.Get("X-Request-ID"),
+	}
+	var errResp struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(data, &errResp) == nil && errResp.Error != "" {
+		apiErr.Message = errResp.Error
+	}
+	return apiErr
 }
 
 func parseFilename(cd string) string {
