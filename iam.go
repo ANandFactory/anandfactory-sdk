@@ -8,43 +8,30 @@ import (
 	"time"
 )
 
-type Member struct {
-	ID        string    `json:"id"`
-	OrgID     string    `json:"org_id"`
-	Email     string    `json:"email"`
-	Name      string    `json:"name"`
-	Verified  bool      `json:"verified"`
-	Status    string    `json:"status"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+type Person struct {
+	ID          string    `json:"id"`
+	OrgID       string    `json:"org_id"`
+	Email       string    `json:"email"`
+	Name        string    `json:"name"`
+	Verified    bool      `json:"verified"`
+	DeviceLabel string    `json:"device_label"`
+	IsOrgAdmin  bool      `json:"is_org_admin"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
-type MemberDetail struct {
-	Member   *Member         `json:"member"`
+type PersonDetail struct {
+	Person   *Person         `json:"person"`
 	Bindings []AccessBinding `json:"bindings"`
 }
 
-type MemberToken struct {
-	ID          string     `json:"id"`
-	MemberID    string     `json:"member_id"`
-	DeviceLabel string     `json:"device_label"`
-	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
-}
-
-type MemberTokenResult struct {
-	Token    MemberToken `json:"token"`
-	RawToken string      `json:"raw_token"`
-}
-
 type AccessBinding struct {
-	ID           int64     `json:"id"`
-	MemberID     string    `json:"member_id"`
-	RoleID       string    `json:"role_id"`
-	ResourceType string    `json:"resource_type"`
-	ResourceID   string    `json:"resource_id"`
-	Source       string    `json:"source"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID            int64     `json:"id"`
+	AccessTokenID string    `json:"access_token_id"`
+	RoleID        string    `json:"role_id"`
+	ResourceType  string    `json:"resource_type"`
+	ResourceID    string    `json:"resource_id"`
+	Source        string    `json:"source"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 type InviteLinkBinding struct {
@@ -91,76 +78,43 @@ type SystemCapabilities struct {
 	SystemRoles  []Role   `json:"system_roles"`
 }
 
-// --- Members ---
+// --- People ---
 
-func (c *Client) ListMembers(ctx context.Context) ([]Member, error) {
-	data, err := c.get(ctx, "/members")
+func (c *Client) ListPeople(ctx context.Context) ([]Person, error) {
+	data, err := c.get(ctx, "/people")
 	if err != nil {
 		return nil, err
 	}
-	var out []Member
+	var out []Person
 	return out, json.Unmarshal(data, &out)
 }
 
-func (c *Client) CreateMember(ctx context.Context, email, name string) (*Member, error) {
-	data, err := c.post(ctx, "/members", map[string]string{"email": email, "name": name})
+func (c *Client) GetPerson(ctx context.Context, id string) (*PersonDetail, error) {
+	data, err := c.get(ctx, "/people/"+id)
 	if err != nil {
 		return nil, err
 	}
-	var out Member
+	var out PersonDetail
 	return &out, json.Unmarshal(data, &out)
 }
 
-func (c *Client) GetMember(ctx context.Context, id string) (*MemberDetail, error) {
-	data, err := c.get(ctx, "/members/"+id)
+func (c *Client) UpdatePerson(ctx context.Context, id string, updates map[string]any) (*Person, error) {
+	data, err := c.patch(ctx, "/people/"+id, updates)
 	if err != nil {
 		return nil, err
 	}
-	var out MemberDetail
+	var out Person
 	return &out, json.Unmarshal(data, &out)
 }
 
-func (c *Client) UpdateMember(ctx context.Context, id string, updates map[string]any) (*Member, error) {
-	data, err := c.patch(ctx, "/members/"+id, updates)
-	if err != nil {
-		return nil, err
-	}
-	var out Member
-	return &out, json.Unmarshal(data, &out)
-}
-
-func (c *Client) DeactivateMember(ctx context.Context, id string) error {
-	return c.del(ctx, "/members/"+id)
-}
-
-// --- Member tokens ---
-
-func (c *Client) ListMemberTokens(ctx context.Context, memberID string) ([]MemberToken, error) {
-	data, err := c.get(ctx, "/members/"+memberID+"/tokens")
-	if err != nil {
-		return nil, err
-	}
-	var out []MemberToken
-	return out, json.Unmarshal(data, &out)
-}
-
-func (c *Client) CreateMemberToken(ctx context.Context, memberID, deviceLabel string) (*MemberTokenResult, error) {
-	data, err := c.post(ctx, "/members/"+memberID+"/tokens", map[string]string{"device_label": deviceLabel})
-	if err != nil {
-		return nil, err
-	}
-	var out MemberTokenResult
-	return &out, json.Unmarshal(data, &out)
-}
-
-func (c *Client) RevokeMemberToken(ctx context.Context, tokenID string) error {
-	return c.del(ctx, "/member-tokens/"+tokenID)
+func (c *Client) RevokePerson(ctx context.Context, id string) error {
+	return c.del(ctx, "/people/"+id)
 }
 
 // --- Access bindings ---
 
-func (c *Client) ListMemberBindings(ctx context.Context, memberID string) ([]AccessBinding, error) {
-	data, err := c.get(ctx, "/members/"+memberID+"/bindings")
+func (c *Client) ListPersonBindings(ctx context.Context, personID string) ([]AccessBinding, error) {
+	data, err := c.get(ctx, "/people/"+personID+"/bindings")
 	if err != nil {
 		return nil, err
 	}
@@ -168,8 +122,8 @@ func (c *Client) ListMemberBindings(ctx context.Context, memberID string) ([]Acc
 	return out, json.Unmarshal(data, &out)
 }
 
-func (c *Client) CreateMemberBinding(ctx context.Context, memberID, roleID, resourceType, resourceID string) (*AccessBinding, error) {
-	data, err := c.post(ctx, "/members/"+memberID+"/bindings", map[string]string{
+func (c *Client) CreatePersonBinding(ctx context.Context, personID, roleID, resourceType, resourceID string) (*AccessBinding, error) {
+	data, err := c.post(ctx, "/people/"+personID+"/bindings", map[string]string{
 		"role_id":       roleID,
 		"resource_type": resourceType,
 		"resource_id":   resourceID,
@@ -181,12 +135,12 @@ func (c *Client) CreateMemberBinding(ctx context.Context, memberID, roleID, reso
 	return &out, json.Unmarshal(data, &out)
 }
 
-func (c *Client) RemoveMemberBinding(ctx context.Context, memberID, resourceType, resourceID string) error {
+func (c *Client) RemovePersonBinding(ctx context.Context, personID, resourceType, resourceID string) error {
 	body, _ := json.Marshal(map[string]string{
 		"resource_type": resourceType,
 		"resource_id":   resourceID,
 	})
-	_, err := c.do(ctx, "DELETE", "/members/"+memberID+"/bindings", bytes.NewReader(body), "application/json")
+	_, err := c.do(ctx, "DELETE", "/people/"+personID+"/bindings", bytes.NewReader(body), "application/json")
 	return err
 }
 
@@ -225,7 +179,7 @@ func (c *Client) CreateInviteLink(ctx context.Context, name string, bindings []I
 }
 
 func (c *Client) DeleteInviteLink(ctx context.Context, id string) error {
-	return c.del(ctx, "/invite-links/" + id)
+	return c.del(ctx, "/invite-links/"+id)
 }
 
 // --- Access audit ---
