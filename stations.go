@@ -6,8 +6,8 @@ import (
 	"fmt"
 )
 
-func (c *Client) ListStations(ctx context.Context) ([]Station, error) {
-	data, err := c.get(ctx, "/stations")
+func (c *Client) ListStations(ctx context.Context, opts *ListOptions) ([]Station, error) {
+	data, err := c.get(ctx, appendListQuery("/stations", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -190,8 +190,8 @@ func (c *Client) UnassignStationProgram(ctx context.Context, stationID, programI
 	return c.del(ctx, fmt.Sprintf("/stations/%s/programs/%s", stationID, programID))
 }
 
-func (c *Client) ListStationAccess(ctx context.Context, stationID string) ([]StationAccess, error) {
-	data, err := c.get(ctx, "/stations/"+stationID+"/access")
+func (c *Client) ListStationAccess(ctx context.Context, stationID string, opts *ListOptions) ([]StationAccess, error) {
+	data, err := c.get(ctx, appendListQuery("/stations/"+stationID+"/access", opts))
 	if err != nil {
 		return nil, err
 	}

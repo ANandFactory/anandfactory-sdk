@@ -153,6 +153,40 @@ func IsConflict(err error) bool {
 	return false
 }
 
+// ListOptions configures pagination for list endpoints.
+type ListOptions struct {
+	Limit  int
+	Offset int
+}
+
+func listQuery(opts *ListOptions) string {
+	if opts == nil {
+		return ""
+	}
+	var parts []string
+	if opts.Limit > 0 {
+		parts = append(parts, fmt.Sprintf("limit=%d", opts.Limit))
+	}
+	if opts.Offset > 0 {
+		parts = append(parts, fmt.Sprintf("offset=%d", opts.Offset))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "?" + strings.Join(parts, "&")
+}
+
+func appendListQuery(path string, opts *ListOptions) string {
+	q := listQuery(opts)
+	if q == "" {
+		return path
+	}
+	if strings.Contains(path, "?") {
+		return path + "&" + q[1:]
+	}
+	return path + q
+}
+
 func (c *Client) url(path string) string {
 	return c.baseURL + "/api/v1" + path
 }

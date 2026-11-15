@@ -6,12 +6,12 @@ import (
 	"net/url"
 )
 
-func (c *Client) ListDevices(ctx context.Context, productID string) ([]Device, error) {
+func (c *Client) ListDevices(ctx context.Context, productID string, opts *ListOptions) ([]Device, error) {
 	path := "/devices"
 	if productID != "" {
 		path += "?product=" + productID
 	}
-	data, err := c.get(ctx, path)
+	data, err := c.get(ctx, appendListQuery(path, opts))
 	if err != nil {
 		return nil, err
 	}

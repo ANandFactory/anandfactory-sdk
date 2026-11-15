@@ -2,8 +2,8 @@ package anandfactory
 
 import "context"
 
-func (c *Client) ListRoles(ctx context.Context) ([]Role, error) {
-	data, err := c.get(ctx, "/roles")
+func (c *Client) ListRoles(ctx context.Context, opts *ListOptions) ([]Role, error) {
+	data, err := c.get(ctx, appendListQuery("/roles", opts))
 	if err != nil {
 		return nil, err
 	}

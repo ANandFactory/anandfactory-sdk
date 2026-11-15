@@ -6,8 +6,8 @@ import (
 	"fmt"
 )
 
-func (c *Client) ListProducts(ctx context.Context) ([]Product, error) {
-	data, err := c.get(ctx, "/products")
+func (c *Client) ListProducts(ctx context.Context, opts *ListOptions) ([]Product, error) {
+	data, err := c.get(ctx, appendListQuery("/products", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +55,8 @@ func (c *Client) UploadProductLogo(ctx context.Context, id, filePath string) err
 	return err
 }
 
-func (c *Client) ListProductAccess(ctx context.Context, productID string) ([]ProductAccess, error) {
-	data, err := c.get(ctx, "/products/"+productID+"/access")
+func (c *Client) ListProductAccess(ctx context.Context, productID string, opts *ListOptions) ([]ProductAccess, error) {
+	data, err := c.get(ctx, appendListQuery("/products/"+productID+"/access", opts))
 	if err != nil {
 		return nil, err
 	}

@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-func (c *Client) ListPatches(ctx context.Context, revisionID string) ([]RevisionPatch, error) {
-	data, err := c.get(ctx, "/revisions/"+revisionID+"/patches")
+func (c *Client) ListPatches(ctx context.Context, revisionID string, opts *ListOptions) ([]RevisionPatch, error) {
+	data, err := c.get(ctx, appendListQuery("/revisions/"+revisionID+"/patches", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -46,8 +46,8 @@ func (c *Client) DeletePatch(ctx context.Context, id string) error {
 	return c.del(ctx, "/patches/"+id)
 }
 
-func (c *Client) ListPatchFiles(ctx context.Context, patchID string) ([]PatchFile, error) {
-	data, err := c.get(ctx, "/patches/"+patchID+"/files")
+func (c *Client) ListPatchFiles(ctx context.Context, patchID string, opts *ListOptions) ([]PatchFile, error) {
+	data, err := c.get(ctx, appendListQuery("/patches/"+patchID+"/files", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -74,8 +74,8 @@ func (c *Client) DeletePatchFile(ctx context.Context, patchID string, fileID uin
 	return c.del(ctx, fmt.Sprintf("/patches/%s/files/%d", patchID, fileID))
 }
 
-func (c *Client) ListPatchComments(ctx context.Context, patchID string) ([]PatchComment, error) {
-	data, err := c.get(ctx, "/patches/"+patchID+"/comments")
+func (c *Client) ListPatchComments(ctx context.Context, patchID string, opts *ListOptions) ([]PatchComment, error) {
+	data, err := c.get(ctx, appendListQuery("/patches/"+patchID+"/comments", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -133,8 +133,8 @@ func (c *Client) ResubmitPatch(ctx context.Context, id string) (*RevisionPatch, 
 
 // Legacy program patch sets
 
-func (c *Client) ListProgramPatchSets(ctx context.Context, programID string) ([]PatchSet, error) {
-	data, err := c.get(ctx, "/programs/"+programID+"/patches")
+func (c *Client) ListProgramPatchSets(ctx context.Context, programID string, opts *ListOptions) ([]PatchSet, error) {
+	data, err := c.get(ctx, appendListQuery("/programs/"+programID+"/patches", opts))
 	if err != nil {
 		return nil, err
 	}

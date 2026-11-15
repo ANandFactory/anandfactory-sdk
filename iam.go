@@ -80,8 +80,8 @@ type SystemCapabilities struct {
 
 // --- People ---
 
-func (c *Client) ListPeople(ctx context.Context) ([]Person, error) {
-	data, err := c.get(ctx, "/people")
+func (c *Client) ListPeople(ctx context.Context, opts *ListOptions) ([]Person, error) {
+	data, err := c.get(ctx, appendListQuery("/people", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -113,8 +113,8 @@ func (c *Client) RevokePerson(ctx context.Context, id string) error {
 
 // --- Access bindings ---
 
-func (c *Client) ListPersonBindings(ctx context.Context, personID string) ([]AccessBinding, error) {
-	data, err := c.get(ctx, "/people/"+personID+"/bindings")
+func (c *Client) ListPersonBindings(ctx context.Context, personID string, opts *ListOptions) ([]AccessBinding, error) {
+	data, err := c.get(ctx, appendListQuery("/people/"+personID+"/bindings", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +144,9 @@ func (c *Client) RemovePersonBinding(ctx context.Context, personID, resourceType
 	return err
 }
 
-func (c *Client) ListResourceBindings(ctx context.Context, resourceType, resourceID string) ([]AccessBinding, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/resource-bindings?resource_type=%s&resource_id=%s", resourceType, resourceID))
+func (c *Client) ListResourceBindings(ctx context.Context, resourceType, resourceID string, opts *ListOptions) ([]AccessBinding, error) {
+	path := fmt.Sprintf("/resource-bindings?resource_type=%s&resource_id=%s", resourceType, resourceID)
+	data, err := c.get(ctx, appendListQuery(path, opts))
 	if err != nil {
 		return nil, err
 	}
@@ -155,8 +156,8 @@ func (c *Client) ListResourceBindings(ctx context.Context, resourceType, resourc
 
 // --- Invite links ---
 
-func (c *Client) ListInviteLinks(ctx context.Context) ([]InviteLink, error) {
-	data, err := c.get(ctx, "/invite-links")
+func (c *Client) ListInviteLinks(ctx context.Context, opts *ListOptions) ([]InviteLink, error) {
+	data, err := c.get(ctx, appendListQuery("/invite-links", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -184,8 +185,15 @@ func (c *Client) DeleteInviteLink(ctx context.Context, id string) error {
 
 // --- Access audit ---
 
-func (c *Client) ListAccessAudit(ctx context.Context, filters map[string]string, limit int) ([]AccessAuditEntry, error) {
+func (c *Client) ListAccessAudit(ctx context.Context, filters map[string]string, opts *ListOptions) ([]AccessAuditEntry, error) {
+	limit := 100
+	if opts != nil && opts.Limit > 0 {
+		limit = opts.Limit
+	}
 	q := fmt.Sprintf("/access-audit?limit=%d", limit)
+	if opts != nil && opts.Offset > 0 {
+		q += fmt.Sprintf("&offset=%d", opts.Offset)
+	}
 	for k, v := range filters {
 		if v != "" {
 			q += "&" + k + "=" + v

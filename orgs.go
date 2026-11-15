@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 )
 
-func (c *Client) ListOrgs(ctx context.Context) ([]Org, error) {
-	data, err := c.get(ctx, "/orgs")
+func (c *Client) ListOrgs(ctx context.Context, opts *ListOptions) ([]Org, error) {
+	data, err := c.get(ctx, appendListQuery("/orgs", opts))
 	if err != nil {
 		return nil, err
 	}

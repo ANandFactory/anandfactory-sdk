@@ -17,7 +17,7 @@ func Example() {
 	ctx := context.Background()
 
 	// List all products visible to this token
-	products, err := c.ListProducts(ctx)
+	products, err := c.ListProducts(ctx, nil)
 	if err != nil {
 		panic(err)
 	}

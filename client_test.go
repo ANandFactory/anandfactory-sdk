@@ -48,7 +48,7 @@ func TestWithUserAgent(t *testing.T) {
 		w.Write([]byte("[]"))
 	})
 	c.WithUserAgent("omi-station/1.0")
-	c.ListProducts(context.Background())
+	c.ListProducts(context.Background(), nil)
 	if gotUA != "omi-station/1.0" {
 		t.Errorf("User-Agent = %q", gotUA)
 	}
@@ -60,7 +60,7 @@ func TestAuthHeader(t *testing.T) {
 		gotAuth = r.Header.Get("Authorization")
 		w.Write([]byte("[]"))
 	})
-	c.ListProducts(context.Background())
+	c.ListProducts(context.Background(), nil)
 	if gotAuth != "Bearer test-token" {
 		t.Errorf("Authorization = %q", gotAuth)
 	}
@@ -72,7 +72,7 @@ func TestRequestID(t *testing.T) {
 		gotID = r.Header.Get("X-Request-ID")
 		w.Write([]byte("[]"))
 	})
-	c.ListProducts(context.Background())
+	c.ListProducts(context.Background(), nil)
 	if gotID == "" {
 		t.Error("X-Request-ID was empty")
 	}
@@ -109,7 +109,7 @@ func TestForbidden(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]string{"error": "no access"})
 	})
 	c.WithRetryPolicy(NoRetry())
-	_, err := c.ListProducts(context.Background())
+	_, err := c.ListProducts(context.Background(), nil)
 	if !IsForbidden(err) {
 		t.Errorf("IsForbidden = false for %v", err)
 	}
@@ -121,7 +121,7 @@ func TestIsRateLimited(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]string{"error": "rate limited"})
 	})
 	c.WithRetryPolicy(NoRetry())
-	_, err := c.ListProducts(context.Background())
+	_, err := c.ListProducts(context.Background(), nil)
 	if !IsRateLimited(err) {
 		t.Errorf("IsRateLimited = false for %v", err)
 	}
@@ -133,7 +133,7 @@ func TestIsConflict(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]string{"error": "duplicate"})
 	})
 	c.WithRetryPolicy(NoRetry())
-	_, err := c.ListProducts(context.Background())
+	_, err := c.ListProducts(context.Background(), nil)
 	if !IsConflict(err) {
 		t.Errorf("IsConflict = false for %v", err)
 	}
@@ -159,7 +159,7 @@ func TestRetryOn500(t *testing.T) {
 			return code >= 500
 		},
 	})
-	products, err := c.ListProducts(context.Background())
+	products, err := c.ListProducts(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestRetryOn429WithRetryAfter(t *testing.T) {
 		},
 	})
 	start := time.Now()
-	_, err := c.ListProducts(context.Background())
+	_, err := c.ListProducts(context.Background(), nil)
 	elapsed := time.Since(start)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -214,7 +214,7 @@ func TestNoRetry(t *testing.T) {
 		w.Write([]byte(`{"error":"fail"}`))
 	})
 	c.WithRetryPolicy(NoRetry())
-	_, err := c.ListProducts(context.Background())
+	_, err := c.ListProducts(context.Background(), nil)
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -275,7 +275,7 @@ func TestHookOnRequestAndResponse(t *testing.T) {
 			respDuration = d
 		},
 	})
-	c.ListProducts(context.Background())
+	c.ListProducts(context.Background(), nil)
 	if reqMethod != "GET" {
 		t.Errorf("hook reqMethod = %q", reqMethod)
 	}
@@ -297,7 +297,7 @@ func TestMultipleHooks(t *testing.T) {
 	var order []string
 	c.WithHook(Hook{OnRequest: func(req *http.Request) { order = append(order, "hook1") }})
 	c.WithHook(Hook{OnRequest: func(req *http.Request) { order = append(order, "hook2") }})
-	c.ListProducts(context.Background())
+	c.ListProducts(context.Background(), nil)
 	if len(order) != 2 || order[0] != "hook1" || order[1] != "hook2" {
 		t.Errorf("hook order = %v", order)
 	}
@@ -313,7 +313,7 @@ func TestListProducts(t *testing.T) {
 			{ID: "p2", Name: "Omi CV2"},
 		})
 	})
-	products, err := c.ListProducts(context.Background())
+	products, err := c.ListProducts(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +376,7 @@ func TestListStations(t *testing.T) {
 			{ID: "s1", Location: "Factory A"},
 		})
 	})
-	stations, err := c.ListStations(context.Background())
+	stations, err := c.ListStations(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,7 +394,7 @@ func TestListReleases(t *testing.T) {
 			{ID: "r1", Version: "v1.0.0", Status: "published"},
 		})
 	})
-	releases, err := c.ListReleases(context.Background(), "prog1")
+	releases, err := c.ListReleases(context.Background(), "prog1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +449,7 @@ func TestListDevices(t *testing.T) {
 			{ID: "d1", Serial: "OMI-001"},
 		})
 	})
-	devices, err := c.ListDevices(context.Background(), "prod1")
+	devices, err := c.ListDevices(context.Background(), "prod1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -583,7 +583,7 @@ func TestContextCancellation(t *testing.T) {
 	c.WithRetryPolicy(NoRetry())
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	_, err := c.ListProducts(ctx)
+	_, err := c.ListProducts(ctx, nil)
 	if err == nil {
 		t.Fatal("expected timeout error")
 	}
@@ -614,7 +614,7 @@ func TestListPatches(t *testing.T) {
 			{ID: "patch1", Subject: "Fix BOM", Status: "draft"},
 		})
 	})
-	patches, err := c.ListPatches(context.Background(), "rev1")
+	patches, err := c.ListPatches(context.Background(), "rev1", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +630,7 @@ func TestListRoles(t *testing.T) {
 			{ID: "role_manufacturer", Name: "Manufacturer"},
 		})
 	})
-	roles, err := c.ListRoles(context.Background())
+	roles, err := c.ListRoles(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

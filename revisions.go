@@ -2,8 +2,8 @@ package anandfactory
 
 import "context"
 
-func (c *Client) ListRevisions(ctx context.Context, productID string) ([]Revision, error) {
-	data, err := c.get(ctx, "/products/"+productID+"/revisions")
+func (c *Client) ListRevisions(ctx context.Context, productID string, opts *ListOptions) ([]Revision, error) {
+	data, err := c.get(ctx, appendListQuery("/products/"+productID+"/revisions", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -43,8 +43,8 @@ func (c *Client) DeleteRevision(ctx context.Context, id string) error {
 	return c.del(ctx, "/revisions/"+id)
 }
 
-func (c *Client) ListRevisionPrograms(ctx context.Context, revisionID string) ([]Program, error) {
-	data, err := c.get(ctx, "/revisions/"+revisionID+"/programs")
+func (c *Client) ListRevisionPrograms(ctx context.Context, revisionID string, opts *ListOptions) ([]Program, error) {
+	data, err := c.get(ctx, appendListQuery("/revisions/"+revisionID+"/programs", opts))
 	if err != nil {
 		return nil, err
 	}

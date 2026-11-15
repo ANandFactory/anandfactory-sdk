@@ -2,8 +2,8 @@ package anandfactory
 
 import "context"
 
-func (c *Client) ListReleases(ctx context.Context, programID string) ([]Release, error) {
-	data, err := c.get(ctx, "/programs/"+programID+"/releases")
+func (c *Client) ListReleases(ctx context.Context, programID string, opts *ListOptions) ([]Release, error) {
+	data, err := c.get(ctx, appendListQuery("/programs/"+programID+"/releases", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -86,8 +86,8 @@ func (c *Client) DownloadReleaseBinary(ctx context.Context, programID, destPath 
 	return c.downloadToFile(ctx, "/programs/"+programID+"/binary", destPath)
 }
 
-func (c *Client) ListAllReleases(ctx context.Context) ([]Release, error) {
-	data, err := c.get(ctx, "/program-releases")
+func (c *Client) ListAllReleases(ctx context.Context, opts *ListOptions) ([]Release, error) {
+	data, err := c.get(ctx, appendListQuery("/program-releases", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -102,8 +102,8 @@ func (c *Client) GetProgramRelease(ctx context.Context, id string) (*Release, er
 	return decode[Release](data)
 }
 
-func (c *Client) ListProgramReleaseRuns(ctx context.Context, releaseID string) ([]TestRun, error) {
-	data, err := c.get(ctx, "/program-releases/"+releaseID+"/runs")
+func (c *Client) ListProgramReleaseRuns(ctx context.Context, releaseID string, opts *ListOptions) ([]TestRun, error) {
+	data, err := c.get(ctx, appendListQuery("/program-releases/"+releaseID+"/runs", opts))
 	if err != nil {
 		return nil, err
 	}

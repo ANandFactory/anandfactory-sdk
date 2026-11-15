@@ -2,8 +2,8 @@ package anandfactory
 
 import "context"
 
-func (c *Client) ListPrograms(ctx context.Context, productID string) ([]Program, error) {
-	data, err := c.get(ctx, "/products/"+productID+"/programs")
+func (c *Client) ListPrograms(ctx context.Context, productID string, opts *ListOptions) ([]Program, error) {
+	data, err := c.get(ctx, appendListQuery("/products/"+productID+"/programs", opts))
 	if err != nil {
 		return nil, err
 	}

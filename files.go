@@ -6,8 +6,8 @@ import (
 	"net/url"
 )
 
-func (c *Client) ListRevisionFiles(ctx context.Context, revisionID string) ([]RevisionFile, error) {
-	data, err := c.get(ctx, "/revisions/"+revisionID+"/files")
+func (c *Client) ListRevisionFiles(ctx context.Context, revisionID string, opts *ListOptions) ([]RevisionFile, error) {
+	data, err := c.get(ctx, appendListQuery("/revisions/"+revisionID+"/files", opts))
 	if err != nil {
 		return nil, err
 	}
@@ -92,8 +92,8 @@ type FileFilterParams struct {
 	Category string
 }
 
-func (c *Client) ListFileDownloadLogs(ctx context.Context, revisionID string) ([]FileDownloadLog, error) {
-	data, err := c.get(ctx, "/revisions/"+revisionID+"/files/downloads")
+func (c *Client) ListFileDownloadLogs(ctx context.Context, revisionID string, opts *ListOptions) ([]FileDownloadLog, error) {
+	data, err := c.get(ctx, appendListQuery("/revisions/"+revisionID+"/files/downloads", opts))
 	if err != nil {
 		return nil, err
 	}
