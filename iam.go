@@ -47,15 +47,6 @@ type AccessBinding struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
-type CustomRole struct {
-	ID           string    `json:"id"`
-	OrgID        string    `json:"org_id"`
-	Name         string    `json:"name"`
-	Capabilities []string  `json:"capabilities"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
-}
-
 type InviteLinkBinding struct {
 	RoleID       string `json:"role_id"`
 	ResourceType string `json:"resource_type"`
@@ -206,39 +197,6 @@ func (c *Client) ListResourceBindings(ctx context.Context, resourceType, resourc
 	}
 	var out []AccessBinding
 	return out, json.Unmarshal(data, &out)
-}
-
-// --- Custom roles ---
-
-func (c *Client) ListCustomRoles(ctx context.Context) ([]CustomRole, error) {
-	data, err := c.get(ctx, "/custom-roles")
-	if err != nil {
-		return nil, err
-	}
-	var out []CustomRole
-	return out, json.Unmarshal(data, &out)
-}
-
-func (c *Client) CreateCustomRole(ctx context.Context, name string, capabilities []string) (*CustomRole, error) {
-	data, err := c.post(ctx, "/custom-roles", map[string]any{"name": name, "capabilities": capabilities})
-	if err != nil {
-		return nil, err
-	}
-	var out CustomRole
-	return &out, json.Unmarshal(data, &out)
-}
-
-func (c *Client) UpdateCustomRole(ctx context.Context, id string, updates map[string]any) (*CustomRole, error) {
-	data, err := c.patch(ctx, "/custom-roles/"+id, updates)
-	if err != nil {
-		return nil, err
-	}
-	var out CustomRole
-	return &out, json.Unmarshal(data, &out)
-}
-
-func (c *Client) DeleteCustomRole(ctx context.Context, id string) error {
-	return c.del(ctx, "/custom-roles/" + id)
 }
 
 // --- Invite links ---
