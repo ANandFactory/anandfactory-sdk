@@ -259,3 +259,28 @@ type ProvisionResult struct {
 	ActivationCode string   `json:"activation_code,omitempty"`
 	Warnings       []string `json:"warnings,omitempty"`
 }
+
+type CalibrationCircle struct {
+	X          float64 `json:"x"`
+	Y          float64 `json:"y"`
+	Radius     float64 `json:"radius"`
+	Confidence float64 `json:"confidence"`
+}
+
+type CalibrationParams struct {
+	CenterX        float64 `json:"center_x"`
+	CenterY        float64 `json:"center_y"`
+	BoardRadiusPx  float64 `json:"board_radius_px"`
+	DiameterMM     float64 `json:"board_diameter_mm"`
+	ScaleMMPerPx   float64 `json:"scale_mm_per_px"`
+	CannyThreshold int     `json:"canny_threshold"`
+	AccumThreshold int     `json:"accum_threshold"`
+	ImageW         int     `json:"image_w"`
+	ImageH         int     `json:"image_h"`
+}
+
+type CalibrationResult struct {
+	Circles     []CalibrationCircle `json:"circles"`
+	Calibration CalibrationParams   `json:"calibration"`
+	LatencyMs   int                 `json:"latency_ms"`
+}
