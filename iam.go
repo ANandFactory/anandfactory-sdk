@@ -207,6 +207,60 @@ func (c *Client) ListAccessAudit(ctx context.Context, filters map[string]string,
 	return out, json.Unmarshal(data, &out)
 }
 
+// --- Audit logs ---
+
+type AuditLogFilters struct {
+	Action string
+	Actor  string
+	Since  string
+	Limit  int
+}
+
+type AuditLog struct {
+	ID        int64            `json:"id"`
+	Timestamp time.Time        `json:"timestamp"`
+	Action    string           `json:"action"`
+	ActorID   string           `json:"actor_id"`
+	ActorName string           `json:"actor_name"`
+	IP        string           `json:"ip"`
+	RequestID string           `json:"request_id"`
+	Details   json.RawMessage  `json:"details"`
+}
+
+func (c *Client) ListAuditLogs(ctx context.Context, filters *AuditLogFilters, opts *ListOptions) ([]AuditLog, error) {
+	path := "/audit-logs"
+	sep := "?"
+	if filters != nil {
+		if filters.Action != "" {
+			path += sep + "action=" + filters.Action
+			sep = "&"
+		}
+		if filters.Actor != "" {
+			path += sep + "actor=" + filters.Actor
+			sep = "&"
+		}
+		if filters.Since != "" {
+			path += sep + "since=" + filters.Since
+			sep = "&"
+		}
+		if filters.Limit > 0 {
+			path += sep + fmt.Sprintf("limit=%d", filters.Limit)
+			sep = "&"
+		}
+	}
+	if opts != nil {
+		if opts.Limit > 0 && (filters == nil || filters.Limit == 0) {
+			path += sep + fmt.Sprintf("limit=%d", opts.Limit)
+		}
+	}
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	var out []AuditLog
+	return out, json.Unmarshal(data, &out)
+}
+
 // --- System capabilities ---
 
 func (c *Client) GetSystemCapabilities(ctx context.Context) (*SystemCapabilities, error) {
