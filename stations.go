@@ -29,14 +29,15 @@ type StationCreateParams struct {
 	Location   string `json:"location"`
 	Operator   string `json:"operator"`
 	Purpose    string `json:"purpose,omitempty"`
+	OrgID      string `json:"org_id,omitempty"`
 }
 
-func (c *Client) CreateStation(ctx context.Context, params StationCreateParams) (*StationDetail, error) {
+func (c *Client) CreateStation(ctx context.Context, params StationCreateParams) (*Station, error) {
 	data, err := c.post(ctx, "/stations", params)
 	if err != nil {
 		return nil, err
 	}
-	return decode[StationDetail](data)
+	return decode[Station](data)
 }
 
 type StationUpdateParams struct {
