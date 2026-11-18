@@ -33,7 +33,11 @@ func (c *Client) CreateServiceKey(ctx context.Context, req map[string]any) (*Ser
 }
 
 func (c *Client) ListServiceKeys(ctx context.Context, programID string) ([]ServiceKey, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/keys?program_id=%s", programID))
+	path := "/services/keys"
+	if programID != "" {
+		path += fmt.Sprintf("?program_id=%s", programID)
+	}
+	data, err := c.get(ctx, path)
 	if err != nil {
 		return nil, err
 	}
