@@ -421,15 +421,16 @@ func TestLatestRelease(t *testing.T) {
 
 func TestPublishRelease(t *testing.T) {
 	c, _ := testServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "PATCH" {
+		if r.Method != "POST" {
 			t.Errorf("method = %s", r.Method)
 		}
-		var body map[string]string
-		json.NewDecoder(r.Body).Decode(&body)
-		if body["status"] != "published" {
-			t.Errorf("status = %q", body["status"])
+		if !strings.HasSuffix(r.URL.Path, "/publish") {
+			t.Errorf("path = %s", r.URL.Path)
 		}
-		json.NewEncoder(w).Encode(Release{ID: "r1", Status: "published"})
+		json.NewEncoder(w).Encode(map[string]any{
+			"message": "published",
+			"release": Release{ID: "r1", Status: "published"},
+		})
 	})
 	rel, err := c.PublishRelease(context.Background(), "r1")
 	if err != nil {

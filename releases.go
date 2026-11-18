@@ -1,6 +1,9 @@
 package anandfactory
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 func (c *Client) ListReleases(ctx context.Context, programID string, opts *ListOptions) ([]Release, error) {
 	data, err := c.get(ctx, appendListQuery("/programs/"+programID+"/releases", opts))
@@ -47,7 +50,17 @@ func (c *Client) UpdateRelease(ctx context.Context, id string, params ReleaseUpd
 }
 
 func (c *Client) PublishRelease(ctx context.Context, id string) (*Release, error) {
-	return c.UpdateRelease(ctx, id, ReleaseUpdateParams{Status: "published"})
+	data, err := c.post(ctx, "/releases/"+id+"/publish", nil)
+	if err != nil {
+		return nil, err
+	}
+	var resp struct {
+		Release Release `json:"release"`
+	}
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, err
+	}
+	return &resp.Release, nil
 }
 
 func (c *Client) DeleteRelease(ctx context.Context, id string) error {
