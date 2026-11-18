@@ -325,13 +325,14 @@ type ServiceLimitBundle struct {
 }
 
 type ServiceLimitRule struct {
-	ID             string `json:"id"`
-	BundleID       string `json:"bundle_id"`
-	Service        string `json:"service"`
-	RequestsPerDay int    `json:"requests_per_day"`
-	TokensPerMonth int    `json:"tokens_per_month"`
-	CreatedAt      string `json:"created_at"`
-	UpdatedAt      string `json:"updated_at"`
+	ID         string `json:"id"`
+	BundleID   string `json:"bundle_id"`
+	ProviderID string `json:"provider_id"`
+	Metric     string `json:"metric"`
+	LimitValue int64  `json:"limit_value"`
+	TimeWindow string `json:"time_window,omitempty"`
+	CreatedAt  string `json:"created_at"`
+	UpdatedAt  string `json:"updated_at"`
 }
 
 type DeviceUsage struct {

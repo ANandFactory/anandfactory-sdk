@@ -122,8 +122,8 @@ func (c *Client) AddLimitRule(ctx context.Context, bundleID string, req map[stri
 	return decode[ServiceLimitRule](data)
 }
 
-func (c *Client) RemoveLimitRule(ctx context.Context, bundleID, service string) error {
-	return c.del(ctx, fmt.Sprintf("/services/bundles/%s/rules/%s", bundleID, service))
+func (c *Client) RemoveLimitRule(ctx context.Context, bundleID, ruleID string) error {
+	return c.del(ctx, fmt.Sprintf("/services/bundles/%s/rules/%s", bundleID, ruleID))
 }
 
 func (c *Client) AssignDeviceBundle(ctx context.Context, deviceID, bundleID string) error {
