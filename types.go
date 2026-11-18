@@ -284,3 +284,71 @@ type CalibrationResult struct {
 	Calibration CalibrationParams   `json:"calibration"`
 	LatencyMs   int                 `json:"latency_ms"`
 }
+
+type ServiceKey struct {
+	ID        string  `json:"id"`
+	OrgID     string  `json:"org_id"`
+	ProgramID string  `json:"program_id"`
+	Name      string  `json:"name"`
+	KeyPrefix string  `json:"key_prefix"`
+	ExpiresAt *string `json:"expires_at,omitempty"`
+	Revoked   bool    `json:"revoked"`
+	CreatedAt string  `json:"created_at"`
+	UpdatedAt string  `json:"updated_at"`
+}
+
+type ServiceKeyCreateResponse struct {
+	Key     string     `json:"key"`
+	Details ServiceKey `json:"details"`
+	Warning string     `json:"warning"`
+}
+
+type ServiceSession struct {
+	SessionToken string `json:"session_token"`
+	Service      string `json:"service"`
+	Endpoint     string `json:"endpoint"`
+	ExpiresAt    string `json:"expires_at"`
+	Device       struct {
+		ID     string `json:"id"`
+		Serial string `json:"serial"`
+	} `json:"device"`
+	Usage map[string]any `json:"usage,omitempty"`
+}
+
+type ServiceLimitBundle struct {
+	ID        string             `json:"id"`
+	ProgramID string             `json:"program_id"`
+	Name      string             `json:"name"`
+	IsDefault bool               `json:"is_default"`
+	Rules     []ServiceLimitRule `json:"rules,omitempty"`
+	CreatedAt string             `json:"created_at"`
+	UpdatedAt string             `json:"updated_at"`
+}
+
+type ServiceLimitRule struct {
+	ID             string `json:"id"`
+	BundleID       string `json:"bundle_id"`
+	Service        string `json:"service"`
+	RequestsPerDay int    `json:"requests_per_day"`
+	TokensPerMonth int    `json:"tokens_per_month"`
+	CreatedAt      string `json:"created_at"`
+	UpdatedAt      string `json:"updated_at"`
+}
+
+type DeviceUsage struct {
+	DeviceID string               `json:"device_id"`
+	Bundle   string               `json:"bundle,omitempty"`
+	BundleID string               `json:"bundle_id,omitempty"`
+	Services []DeviceServiceUsage `json:"services"`
+}
+
+type DeviceServiceUsage struct {
+	Service                string `json:"service"`
+	TodayRequests          int    `json:"today_requests"`
+	TodayTokens            int    `json:"today_tokens"`
+	MonthTokens            int    `json:"month_tokens"`
+	LimitRequestsPerDay    int    `json:"limit_requests_per_day,omitempty"`
+	LimitTokensPerMonth    int    `json:"limit_tokens_per_month,omitempty"`
+	RequestsRemainingToday int    `json:"requests_remaining_today,omitempty"`
+	TokensRemainingMonth   int    `json:"tokens_remaining_month,omitempty"`
+}

@@ -153,6 +153,22 @@ func IsConflict(err error) bool {
 	return false
 }
 
+// IsKeyRotated reports whether err indicates the service key was rotated.
+func IsKeyRotated(err error) bool {
+	if e, ok := err.(*APIError); ok {
+		return e.Message == "key_rotated"
+	}
+	return false
+}
+
+// IsKeyExpired reports whether err indicates the service key expired.
+func IsKeyExpired(err error) bool {
+	if e, ok := err.(*APIError); ok {
+		return e.Message == "key_expired"
+	}
+	return false
+}
+
 // ListOptions configures pagination for list endpoints.
 type ListOptions struct {
 	Limit  int
