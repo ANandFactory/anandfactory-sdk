@@ -317,9 +317,9 @@ type ServiceSession struct {
 
 type ServiceLimitBundle struct {
 	ID        string             `json:"id"`
-	ProgramID string             `json:"program_id"`
+	OrgID     string             `json:"org_id"`
+	ProgramID string             `json:"program_id,omitempty"`
 	Name      string             `json:"name"`
-	IsDefault bool               `json:"is_default"`
 	Rules     []ServiceLimitRule `json:"rules,omitempty"`
 	CreatedAt string             `json:"created_at"`
 	UpdatedAt string             `json:"updated_at"`

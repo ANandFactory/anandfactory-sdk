@@ -83,7 +83,11 @@ func (c *Client) CreateLimitBundle(ctx context.Context, req map[string]any) (*Se
 }
 
 func (c *Client) ListLimitBundles(ctx context.Context, programID string) ([]ServiceLimitBundle, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/bundles?program_id=%s", programID))
+	path := "/services/bundles"
+	if programID != "" {
+		path += fmt.Sprintf("?program_id=%s", programID)
+	}
+	data, err := c.get(ctx, path)
 	if err != nil {
 		return nil, err
 	}
