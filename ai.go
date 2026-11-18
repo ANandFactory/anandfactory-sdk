@@ -10,7 +10,7 @@ func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath
 	if opts != nil && opts.StationID != "" {
 		extra["station_id"] = opts.StationID
 	}
-	data, err := c.uploadFile(ctx, "/ai/calibrate", "file", imagePath, extra)
+	data, err := c.uploadFile(ctx, "/services/calibrate", "file", imagePath, extra)
 	if err != nil {
 		return nil, err
 	}
