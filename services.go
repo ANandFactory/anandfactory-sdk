@@ -162,6 +162,42 @@ func (c *Client) GetServiceProvider(ctx context.Context, id string) (*ServicePro
 	return decode[ServiceProvider](data)
 }
 
+func (c *Client) CreateServiceProvider(ctx context.Context, req map[string]any) (*ServiceProvider, error) {
+	data, err := c.post(ctx, "/services/providers", req)
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceProvider](data)
+}
+
+func (c *Client) UpdateServiceProvider(ctx context.Context, id string, updates map[string]any) (*ServiceProvider, error) {
+	data, err := c.patch(ctx, fmt.Sprintf("/services/providers/%s", id), updates)
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceProvider](data)
+}
+
+func (c *Client) DeleteServiceProvider(ctx context.Context, id string) error {
+	return c.del(ctx, fmt.Sprintf("/services/providers/%s", id))
+}
+
+func (c *Client) GetProviderInstructions(ctx context.Context, id string, showCreds bool) (string, error) {
+	path := fmt.Sprintf("/services/providers/%s/instructions", id)
+	if showCreds {
+		path += "?creds=true"
+	}
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return "", err
+	}
+	result, err := decode[struct{ Instructions string `json:"instructions"` }](data)
+	if err != nil {
+		return "", err
+	}
+	return result.Instructions, nil
+}
+
 // --- Invoke ---
 
 type InvokeRequest struct {
