@@ -294,25 +294,6 @@ func (c *Client) RemoveOrgBundle(ctx context.Context, orgID string) error {
 	return c.del(ctx, fmt.Sprintf("/services/orgs/%s/bundle", orgID))
 }
 
-// --- Program-Provider bindings ---
-
-func (c *Client) ListProgramProviders(ctx context.Context, programID string) ([]ServiceProvider, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/programs/%s/providers", programID))
-	if err != nil {
-		return nil, err
-	}
-	return decodeList[ServiceProvider](data)
-}
-
-func (c *Client) EnableProgramProvider(ctx context.Context, programID, providerID string) error {
-	_, err := c.put(ctx, fmt.Sprintf("/services/programs/%s/providers/%s", programID, providerID), nil)
-	return err
-}
-
-func (c *Client) DisableProgramProvider(ctx context.Context, programID, providerID string) error {
-	return c.del(ctx, fmt.Sprintf("/services/programs/%s/providers/%s", programID, providerID))
-}
-
 func IsLimitExceeded(err error) bool {
 	if e, ok := err.(*APIError); ok {
 		return e.Message == "limit_exceeded"
