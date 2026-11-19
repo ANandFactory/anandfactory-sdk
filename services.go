@@ -24,54 +24,25 @@ type CalibrateOptions struct {
 	StationID string
 }
 
-func (c *Client) CreateServiceKey(ctx context.Context, req map[string]any) (*ServiceKeyCreateResponse, error) {
-	data, err := c.post(ctx, "/services/keys", req)
-	if err != nil {
-		return nil, err
-	}
-	return decode[ServiceKeyCreateResponse](data)
+type CreateSessionRequest struct {
+	Service      string `json:"service"`
+	DeviceSerial string `json:"device_serial,omitempty"`
+	ProgramID    string `json:"program_id,omitempty"`
+	StationID    string `json:"station_id,omitempty"`
 }
 
-func (c *Client) ListServiceKeys(ctx context.Context, programID string) ([]ServiceKey, error) {
-	path := "/services/keys"
-	if programID != "" {
-		path += fmt.Sprintf("?program_id=%s", programID)
+func (c *Client) CreateServiceSession(ctx context.Context, req CreateSessionRequest) (*ServiceSession, error) {
+	body := map[string]any{"service": req.Service}
+	if req.DeviceSerial != "" {
+		body["device_serial"] = req.DeviceSerial
 	}
-	data, err := c.get(ctx, path)
-	if err != nil {
-		return nil, err
+	if req.ProgramID != "" {
+		body["program_id"] = req.ProgramID
 	}
-	return decodeList[ServiceKey](data)
-}
-
-func (c *Client) GetServiceKey(ctx context.Context, id string) (*ServiceKey, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/keys/%s", id))
-	if err != nil {
-		return nil, err
+	if req.StationID != "" {
+		body["station_id"] = req.StationID
 	}
-	return decode[ServiceKey](data)
-}
-
-func (c *Client) RevokeServiceKey(ctx context.Context, id string) error {
-	return c.del(ctx, fmt.Sprintf("/services/keys/%s", id))
-}
-
-func (c *Client) RotateServiceKey(ctx context.Context, id string, gracePeriodHours int) (*ServiceKeyCreateResponse, error) {
-	data, err := c.post(ctx, fmt.Sprintf("/services/keys/%s/rotate", id), map[string]any{
-		"grace_period_hours": gracePeriodHours,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return decode[ServiceKeyCreateResponse](data)
-}
-
-func (c *Client) CreateServiceSession(ctx context.Context, key, deviceSerial, service string) (*ServiceSession, error) {
-	data, err := c.post(ctx, "/services/sessions", map[string]any{
-		"key":           key,
-		"device_serial": deviceSerial,
-		"service":       service,
-	})
+	data, err := c.post(ctx, "/services/sessions", body)
 	if err != nil {
 		return nil, err
 	}

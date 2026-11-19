@@ -285,24 +285,6 @@ type CalibrationResult struct {
 	LatencyMs   int                 `json:"latency_ms"`
 }
 
-type ServiceKey struct {
-	ID        string  `json:"id"`
-	OrgID     string  `json:"org_id"`
-	ProgramID string  `json:"program_id"`
-	Name      string  `json:"name"`
-	KeyPrefix string  `json:"key_prefix"`
-	ExpiresAt *string `json:"expires_at,omitempty"`
-	Revoked   bool    `json:"revoked"`
-	CreatedAt string  `json:"created_at"`
-	UpdatedAt string  `json:"updated_at"`
-}
-
-type ServiceKeyCreateResponse struct {
-	Key     string     `json:"key"`
-	Details ServiceKey `json:"details"`
-	Warning string     `json:"warning"`
-}
-
 type ServiceSession struct {
 	SessionToken string `json:"session_token"`
 	Service      string `json:"service"`
@@ -312,6 +294,10 @@ type ServiceSession struct {
 		ID     string `json:"id"`
 		Serial string `json:"serial"`
 	} `json:"device"`
+	Station *struct {
+		ID       string `json:"id"`
+		Location string `json:"location"`
+	} `json:"station,omitempty"`
 	Usage map[string]any `json:"usage,omitempty"`
 }
 
