@@ -248,8 +248,28 @@ type Identity struct {
 }
 
 type BuildConfig struct {
-	Station  map[string]any `json:"station"`
+	Station  map[string]any   `json:"station"`
 	Programs []map[string]any `json:"programs"`
+}
+
+type BuildResult struct {
+	Status           string    `json:"status"`
+	Target           string    `json:"target"`
+	Size             int64     `json:"size"`
+	BuiltAt          time.Time `json:"built_at"`
+	AppHash          string    `json:"app_hash"`
+	ProgramReleaseID string    `json:"program_release_id"`
+	Version          string    `json:"version"`
+	GitCommit        string    `json:"git_commit"`
+	Release          string    `json:"release,omitempty"`
+	ProgramID        string    `json:"program_id,omitempty"`
+	ProgramName      string    `json:"program_name,omitempty"`
+	Download         string    `json:"download"`
+}
+
+type BuildAllResult struct {
+	Status  string        `json:"status"`
+	Targets []BuildResult `json:"targets"`
 }
 
 type ProvisionResult struct {

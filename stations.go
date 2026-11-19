@@ -64,13 +64,48 @@ type BuildOpts struct {
 	Version   string
 }
 
-func (c *Client) BuildStation(ctx context.Context, stationID, target string, opts *BuildOpts) (json.RawMessage, error) {
+// BuildStation triggers a firmware build for a station. The server processes
+// builds asynchronously via the task queue. If the build completes within the
+// server-side timeout (~120s), the result is returned directly. If it takes
+// longer, the SDK auto-polls the task until completion. Callers always get
+// a BuildResult — the async machinery is invisible.
+func (c *Client) BuildStation(ctx context.Context, stationID, target string, opts *BuildOpts) (*BuildResult, error) {
 	path := fmt.Sprintf("/stations/%s/build", stationID)
 	if target != "" {
 		path = fmt.Sprintf("/stations/%s/build/%s", stationID, target)
 	}
 	path += buildQuery(opts)
-	data, err := c.post(ctx, path, nil)
+	data, err := c.doTaskAware(ctx, "POST", path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return decode[BuildResult](data)
+}
+
+// BuildStationAll triggers builds for all targets. Some may complete
+// synchronously, others may return as pending tasks (auto-polled).
+func (c *Client) BuildStationAll(ctx context.Context, stationID string, opts *BuildOpts) (*BuildAllResult, error) {
+	return c.BuildStation2(ctx, stationID, "all", opts)
+}
+
+func (c *Client) BuildStation2(ctx context.Context, stationID, target string, opts *BuildOpts) (*BuildAllResult, error) {
+	path := fmt.Sprintf("/stations/%s/build/%s", stationID, target)
+	path += buildQuery(opts)
+	data, err := c.doTaskAware(ctx, "POST", path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return decode[BuildAllResult](data)
+}
+
+// BuildStationRaw is the untyped version for callers that need raw JSON.
+func (c *Client) BuildStationRaw(ctx context.Context, stationID, target string, opts *BuildOpts) (json.RawMessage, error) {
+	path := fmt.Sprintf("/stations/%s/build", stationID)
+	if target != "" {
+		path = fmt.Sprintf("/stations/%s/build/%s", stationID, target)
+	}
+	path += buildQuery(opts)
+	data, err := c.doTaskAware(ctx, "POST", path, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -604,8 +604,8 @@ func TestBuildStation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(resp), "building") {
-		t.Errorf("resp = %s", resp)
+	if resp.Status != "building" {
+		t.Errorf("resp.Status = %s, want building", resp.Status)
 	}
 }
 
