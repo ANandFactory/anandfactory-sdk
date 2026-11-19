@@ -31,6 +31,26 @@ type CreateSessionRequest struct {
 	StationID    string `json:"station_id,omitempty"`
 }
 
+func (c *Client) ListServiceSessions(ctx context.Context) ([]ServiceSessionDetail, error) {
+	data, err := c.get(ctx, "/services/sessions")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[ServiceSessionDetail](data)
+}
+
+func (c *Client) GetServiceSession(ctx context.Context, id string) (*ServiceSessionDetail, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/sessions/%s", id))
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceSessionDetail](data)
+}
+
+func (c *Client) RevokeServiceSession(ctx context.Context, id string) error {
+	return c.del(ctx, fmt.Sprintf("/services/sessions/%s", id))
+}
+
 func (c *Client) CreateServiceSession(ctx context.Context, req CreateSessionRequest) (*ServiceSession, error) {
 	body := map[string]any{"service": req.Service}
 	if req.DeviceSerial != "" {
@@ -122,6 +142,175 @@ func (c *Client) GetDeviceUsage(ctx context.Context, deviceID string) (*DeviceUs
 		return nil, err
 	}
 	return decode[DeviceUsage](data)
+}
+
+// --- Providers ---
+
+func (c *Client) ListServiceProviders(ctx context.Context) ([]ServiceProvider, error) {
+	data, err := c.get(ctx, "/services/providers")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[ServiceProvider](data)
+}
+
+func (c *Client) GetServiceProvider(ctx context.Context, id string) (*ServiceProvider, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/providers/%s", id))
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceProvider](data)
+}
+
+// --- Invoke ---
+
+type InvokeRequest struct {
+	ProviderID string `json:"provider_id"`
+	Model      string `json:"model"`
+	Messages   any    `json:"messages"`
+	MaxTokens  int    `json:"max_tokens,omitempty"`
+	StationID  string `json:"station_id,omitempty"`
+	ProgramID  string `json:"program_id,omitempty"`
+	DeviceID   string `json:"device_id,omitempty"`
+}
+
+func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse, error) {
+	body := map[string]any{
+		"provider_id": req.ProviderID,
+		"model":       req.Model,
+		"messages":    req.Messages,
+	}
+	if req.MaxTokens > 0 {
+		body["max_tokens"] = req.MaxTokens
+	}
+	if req.StationID != "" {
+		body["station_id"] = req.StationID
+	}
+	if req.ProgramID != "" {
+		body["program_id"] = req.ProgramID
+	}
+	if req.DeviceID != "" {
+		body["device_id"] = req.DeviceID
+	}
+	data, err := c.post(ctx, "/services/invoke", body)
+	if err != nil {
+		return nil, err
+	}
+	return decode[InvokeResponse](data)
+}
+
+// --- Transcribe ---
+
+func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPath string, opts *TranscribeOptions) (*TranscribeResponse, error) {
+	extra := map[string]string{
+		"provider_id": providerID,
+		"program_id":  programID,
+	}
+	if opts != nil && opts.StationID != "" {
+		extra["station_id"] = opts.StationID
+	}
+	data, err := c.uploadFile(ctx, "/services/transcribe", "file", audioPath, extra)
+	if err != nil {
+		return nil, err
+	}
+	return decode[TranscribeResponse](data)
+}
+
+type TranscribeOptions struct {
+	StationID string
+}
+
+// --- Usage & Budget ---
+
+func (c *Client) ListServiceUsage(ctx context.Context) ([]ServiceUsageEntry, error) {
+	data, err := c.get(ctx, "/services/usage")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[ServiceUsageEntry](data)
+}
+
+func (c *Client) GetServiceUsageSummary(ctx context.Context) (*ServiceUsageSummary, error) {
+	data, err := c.get(ctx, "/services/usage/summary")
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceUsageSummary](data)
+}
+
+func (c *Client) GetServiceBudget(ctx context.Context) (*ServiceBudget, error) {
+	data, err := c.get(ctx, "/services/budgets")
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceBudget](data)
+}
+
+func (c *Client) SetServiceBudget(ctx context.Context, orgID string, monthlyLimitCents int) error {
+	_, err := c.post(ctx, "/services/budgets", map[string]any{
+		"org_id":              orgID,
+		"monthly_limit_cents": monthlyLimitCents,
+	})
+	return err
+}
+
+// --- Product/Org bundle assignment ---
+
+func (c *Client) AssignProductBundle(ctx context.Context, productID, bundleID string) error {
+	_, err := c.post(ctx, fmt.Sprintf("/services/products/%s/bundle", productID), map[string]any{
+		"bundle_id": bundleID,
+	})
+	return err
+}
+
+func (c *Client) GetProductBundle(ctx context.Context, productID string) (*ServiceLimitBundle, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/products/%s/bundle", productID))
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceLimitBundle](data)
+}
+
+func (c *Client) RemoveProductBundle(ctx context.Context, productID string) error {
+	return c.del(ctx, fmt.Sprintf("/services/products/%s/bundle", productID))
+}
+
+func (c *Client) AssignOrgBundle(ctx context.Context, orgID, bundleID string) error {
+	_, err := c.post(ctx, fmt.Sprintf("/services/orgs/%s/bundle", orgID), map[string]any{
+		"bundle_id": bundleID,
+	})
+	return err
+}
+
+func (c *Client) GetOrgBundle(ctx context.Context, orgID string) (*ServiceLimitBundle, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/orgs/%s/bundle", orgID))
+	if err != nil {
+		return nil, err
+	}
+	return decode[ServiceLimitBundle](data)
+}
+
+func (c *Client) RemoveOrgBundle(ctx context.Context, orgID string) error {
+	return c.del(ctx, fmt.Sprintf("/services/orgs/%s/bundle", orgID))
+}
+
+// --- Program-Provider bindings ---
+
+func (c *Client) ListProgramProviders(ctx context.Context, programID string) ([]ServiceProvider, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/programs/%s/providers", programID))
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[ServiceProvider](data)
+}
+
+func (c *Client) EnableProgramProvider(ctx context.Context, programID, providerID string) error {
+	_, err := c.put(ctx, fmt.Sprintf("/services/programs/%s/providers/%s", programID, providerID), nil)
+	return err
+}
+
+func (c *Client) DisableProgramProvider(ctx context.Context, programID, providerID string) error {
+	return c.del(ctx, fmt.Sprintf("/services/programs/%s/providers/%s", programID, providerID))
 }
 
 func IsLimitExceeded(err error) bool {

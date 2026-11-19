@@ -301,6 +301,75 @@ type ServiceSession struct {
 	Usage map[string]any `json:"usage,omitempty"`
 }
 
+type ServiceSessionDetail struct {
+	ID        string `json:"id"`
+	OrgID     string `json:"org_id"`
+	DeviceID  string `json:"device_id"`
+	StationID string `json:"station_id"`
+	ProgramID string `json:"program_id"`
+	Service   string `json:"service"`
+	Endpoint  string `json:"endpoint"`
+	ExpiresAt string `json:"expires_at"`
+	CreatedAt string `json:"created_at"`
+}
+
+type ServiceProvider struct {
+	ID           string `json:"id"`
+	OrgID        string `json:"org_id"`
+	Name         string `json:"name"`
+	Provider     string `json:"provider"`
+	ProviderType string `json:"provider_type"`
+	BaseURL      string `json:"base_url"`
+	Models       string `json:"models"`
+	CreatedAt    string `json:"created_at"`
+	UpdatedAt    string `json:"updated_at"`
+}
+
+type ServiceBudget struct {
+	ID                string `json:"id"`
+	OrgID             string `json:"org_id"`
+	MonthlyLimitCents int    `json:"monthly_limit_cents"`
+	CurrentUsageCents int    `json:"current_usage_cents"`
+	PeriodStart       string `json:"period_start"`
+}
+
+type InvokeResponse struct {
+	Content     string `json:"content"`
+	Model       string `json:"model"`
+	InputTokens int    `json:"input_tokens"`
+	OutputTokens int   `json:"output_tokens"`
+	TotalTokens int    `json:"total_tokens"`
+}
+
+type TranscribeResponse struct {
+	Text     string  `json:"text"`
+	Language string  `json:"language,omitempty"`
+	Duration float64 `json:"duration,omitempty"`
+}
+
+type ServiceUsageEntry struct {
+	ID            string `json:"id"`
+	OrgID         string `json:"org_id"`
+	DeviceID      string `json:"device_id"`
+	ProviderID    string `json:"provider_id"`
+	Service       string `json:"service"`
+	Model         string `json:"model"`
+	InputTokens   int    `json:"input_tokens"`
+	OutputTokens  int    `json:"output_tokens"`
+	TotalTokens   int    `json:"total_tokens"`
+	CostCents     int    `json:"cost_cents"`
+	AudioSeconds  float64 `json:"audio_seconds"`
+	CreatedAt     string `json:"created_at"`
+}
+
+type ServiceUsageSummary struct {
+	TotalRequests    int `json:"total_requests"`
+	TotalTokens      int `json:"total_tokens"`
+	TotalCostCents   int `json:"total_cost_cents"`
+	BudgetLimitCents int `json:"budget_limit_cents,omitempty"`
+	BudgetUsedCents  int `json:"budget_used_cents,omitempty"`
+}
+
 type ServiceLimitBundle struct {
 	ID        string             `json:"id"`
 	OrgID     string             `json:"org_id"`
