@@ -36,9 +36,10 @@ const DefaultBaseURL = "https://platform.anandfactory.com"
 
 // Client is the AnandFactory platform API client. Use New to create one.
 type Client struct {
-	baseURL   string
-	transport *transport
-	hc        *http.Client
+	baseURL    string
+	transport  *transport
+	hc         *http.Client
+	pollPolicy *PollPolicy
 }
 
 // New creates a client for the given server URL and auth token.
