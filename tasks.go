@@ -48,6 +48,7 @@ type PollPolicy struct {
 	Multiplier   float64       // backoff multiplier (default: 1.5)
 	Jitter       bool          // add randomized jitter (default: true)
 	MaxWait      time.Duration // total wall-clock timeout (default: 10min)
+	OnPoll       func(task *Task, attempt int, elapsed time.Duration) // optional progress callback
 }
 
 // DefaultPollPolicy returns a production-ready poll configuration:
@@ -102,6 +103,7 @@ func (c *Client) GetTask(ctx context.Context, id int64) (*Task, error) {
 // terminal state, the context is cancelled, or MaxWait is exceeded.
 func (c *Client) WaitForTask(ctx context.Context, taskID int64) (*Task, error) {
 	p := c.getPollPolicy()
+	start := time.Now()
 
 	ctx, cancel := context.WithTimeout(ctx, p.MaxWait)
 	defer cancel()
@@ -110,6 +112,9 @@ func (c *Client) WaitForTask(ctx context.Context, taskID int64) (*Task, error) {
 		task, err := c.GetTask(ctx, taskID)
 		if err != nil {
 			return nil, err
+		}
+		if p.OnPoll != nil {
+			p.OnPoll(task, attempt, time.Since(start))
 		}
 		switch task.Status {
 		case "completed":
