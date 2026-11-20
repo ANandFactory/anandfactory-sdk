@@ -278,6 +278,10 @@ func (c *Client) patch(ctx context.Context, path string, body any) ([]byte, erro
 	return c.do(ctx, "PATCH", path, bytes.NewReader(data), "application/json")
 }
 
+func (c *Client) postMultipart(ctx context.Context, path, contentType string, body io.Reader) ([]byte, error) {
+	return c.do(ctx, "POST", path, body, contentType)
+}
+
 func (c *Client) del(ctx context.Context, path string) error {
 	_, err := c.do(ctx, "DELETE", path, nil, "")
 	return err

@@ -427,3 +427,77 @@ type DeviceServiceUsage struct {
 	RequestsRemainingToday int    `json:"requests_remaining_today,omitempty"`
 	TokensRemainingMonth   int    `json:"tokens_remaining_month,omitempty"`
 }
+
+type MediaSegment struct {
+	Path     string `json:"path"`
+	LSNStart uint64 `json:"lsn_start"`
+	LSNEnd   uint64 `json:"lsn_end"`
+	Entries  int    `json:"entries"`
+	Bytes    int64  `json:"bytes"`
+	Created  string `json:"created"`
+}
+
+type MediaEntry struct {
+	LSN        uint64 `json:"lsn"`
+	ChunkSeq   uint64 `json:"chunk_seq"`
+	RootAt     int64  `json:"root_at"`
+	MediaType  uint8  `json:"media_type"`
+	Codec      uint8  `json:"codec"`
+	DurationMs uint16 `json:"duration_ms"`
+	BodySize   int    `json:"body_size"`
+}
+
+type MediaStatus struct {
+	UID       string            `json:"uid"`
+	RootID    string            `json:"root_id"`
+	Watermark uint64            `json:"watermark"`
+	Hooks     []MediaHookStatus `json:"hooks"`
+}
+
+type MediaHookStatus struct {
+	Hook        string `json:"hook"`
+	LSN         uint64 `json:"lsn"`
+	Status      string `json:"status"`
+	ErrorDetail string `json:"error_detail,omitempty"`
+	Lag         uint64 `json:"lag"`
+}
+
+type MediaHook struct {
+	Name            string                 `json:"name"`
+	Type            string                 `json:"type"`
+	URL             string                 `json:"url,omitempty"`
+	Events          []string               `json:"events,omitempty"`
+	BatchIntervalMs int                    `json:"batch_interval_ms,omitempty"`
+	BatchSize       int                    `json:"batch_size,omitempty"`
+	Enabled         bool                   `json:"enabled"`
+	CreatedAt       time.Time              `json:"created_at"`
+	Metrics         *MediaHookMetrics      `json:"metrics,omitempty"`
+}
+
+type MediaHookMetrics struct {
+	TotalRequests      int64   `json:"total_requests"`
+	TotalErrors        int64   `json:"total_errors"`
+	TotalRetries       int64   `json:"total_retries"`
+	CircuitOpenRejects int64   `json:"circuit_open_rejects"`
+	RateLimited        int64   `json:"rate_limited"`
+	BytesSent          int64   `json:"bytes_sent"`
+	BytesReceived      int64   `json:"bytes_received"`
+	AvgLatencyMs       float64 `json:"avg_latency_ms"`
+	P99LatencyMs       float64 `json:"p99_latency_ms"`
+	CircuitState       string  `json:"circuit_state,omitempty"`
+	ConsecFailures     int     `json:"consec_failures,omitempty"`
+	LastRequestAt      int64   `json:"last_request_at,omitempty"`
+	LastErrorAt        int64   `json:"last_error_at,omitempty"`
+	LastError          string  `json:"last_error,omitempty"`
+}
+
+type MediaTranscript struct {
+	LSN        uint64 `json:"lsn"`
+	UID        string `json:"uid"`
+	RootID     string `json:"root_id"`
+	ChunkSeq   uint64 `json:"chunk_seq"`
+	RootAt     int64  `json:"root_at"`
+	Text       string `json:"text"`
+	Language   string `json:"language,omitempty"`
+	DurationMs uint16 `json:"duration_ms"`
+}
