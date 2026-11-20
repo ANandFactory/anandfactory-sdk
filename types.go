@@ -38,15 +38,16 @@ type Revision struct {
 }
 
 type Program struct {
-	ID         string    `json:"id"`
-	ProductID  string    `json:"product_id"`
-	RevisionID string    `json:"revision_id,omitempty"`
-	Name       string    `json:"name"`
-	BuildCmd   string    `json:"build_cmd"`
-	RepoURL    string    `json:"repo_url,omitempty"`
-	RepoRef    string    `json:"repo_ref,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID            string    `json:"id"`
+	ProductID     string    `json:"product_id"`
+	RevisionID    string    `json:"revision_id,omitempty"`
+	Name          string    `json:"name"`
+	BuildCmd      string    `json:"build_cmd"`
+	RepoURL       string    `json:"repo_url,omitempty"`
+	RepoRef       string    `json:"repo_ref,omitempty"`
+	ConfigVersion int       `json:"config_version"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 type Release struct {

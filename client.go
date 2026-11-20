@@ -209,6 +209,10 @@ func (c *Client) url(path string) string {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body io.Reader, contentType string) ([]byte, error) {
+	return c.doWithHeaders(ctx, method, path, body, contentType, nil)
+}
+
+func (c *Client) doWithHeaders(ctx context.Context, method, path string, body io.Reader, contentType string, extraHeaders map[string]string) ([]byte, error) {
 	var bodyBytes []byte
 	if body != nil {
 		var err error
@@ -224,6 +228,9 @@ func (c *Client) do(ctx context.Context, method, path string, body io.Reader, co
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
+	}
+	for k, v := range extraHeaders {
+		req.Header.Set(k, v)
 	}
 	// Enable body replay on retry
 	if bodyBytes != nil {
@@ -268,6 +275,14 @@ func (c *Client) put(ctx context.Context, path string, body any) ([]byte, error)
 		return nil, err
 	}
 	return c.do(ctx, "PUT", path, bytes.NewReader(data), "application/json")
+}
+
+func (c *Client) putWithHeaders(ctx context.Context, path string, body any, headers map[string]string) ([]byte, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	return c.doWithHeaders(ctx, "PUT", path, bytes.NewReader(data), "application/json", headers)
 }
 
 func (c *Client) patch(ctx context.Context, path string, body any) ([]byte, error) {

@@ -1,6 +1,10 @@
 package anandfactory
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+)
 
 func (c *Client) ListPrograms(ctx context.Context, productID string, opts *ListOptions) ([]Program, error) {
 	data, err := c.get(ctx, appendListQuery("/products/"+productID+"/programs", opts))
@@ -15,7 +19,13 @@ func (c *Client) GetProgram(ctx context.Context, id string) (*Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	return decode[Program](data)
+	var envelope struct {
+		Program Program `json:"program"`
+	}
+	if err := json.Unmarshal(data, &envelope); err != nil {
+		return nil, fmt.Errorf("decode response: %w", err)
+	}
+	return &envelope.Program, nil
 }
 
 type ProgramCreateParams struct {
@@ -39,10 +49,15 @@ type ProgramUpdateParams struct {
 	BuildCmd string `json:"build_cmd,omitempty"`
 	RepoURL  string `json:"repo_url,omitempty"`
 	RepoRef  string `json:"repo_ref,omitempty"`
+	IfMatch  string `json:"-"`
 }
 
 func (c *Client) UpdateProgram(ctx context.Context, id string, params ProgramUpdateParams) (*Program, error) {
-	data, err := c.put(ctx, "/programs/"+id, params)
+	var headers map[string]string
+	if params.IfMatch != "" {
+		headers = map[string]string{"If-Match": params.IfMatch}
+	}
+	data, err := c.putWithHeaders(ctx, "/programs/"+id, params, headers)
 	if err != nil {
 		return nil, err
 	}
