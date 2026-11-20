@@ -440,6 +440,52 @@ func (c *Client) invalidateSession(token string) {
 	}
 }
 
+func (c *Client) doViaEndpoint(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
+	url := sess.Endpoint + path
+	req, err := http.NewRequestWithContext(ctx, method, url, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+sess.Token)
+	req.Header.Set("X-Request-ID", generateRequestID())
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	if c.transport.userAgent != "" {
+		req.Header.Set("User-Agent", c.transport.userAgent)
+	}
+
+	resp, err := c.transport.base.RoundTrip(req)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+	if resp.StatusCode == http.StatusUnauthorized {
+		c.invalidateSession(sess.Token)
+		return nil, parseAPIError(resp, data)
+	}
+	if resp.StatusCode >= 400 {
+		return nil, parseAPIError(resp, data)
+	}
+	return data, nil
+}
+
+func (c *Client) getViaEndpoint(ctx context.Context, sess *cachedSession, path string) ([]byte, error) {
+	return c.doViaEndpoint(ctx, sess, "GET", path, nil, "")
+}
+
+func (c *Client) postViaEndpoint(ctx context.Context, sess *cachedSession, path string, body any) ([]byte, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	return c.doViaEndpoint(ctx, sess, "POST", path, bytes.NewReader(data), "application/json")
+}
+
 func (c *Client) doWithSessionToken(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.url(path), body)
 	if err != nil {
