@@ -10,8 +10,13 @@ func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath
 		"provider_id": providerID,
 		"program_id":  programID,
 	}
-	if opts != nil && opts.StationID != "" {
-		extra["station_id"] = opts.StationID
+	if opts != nil {
+		if opts.StationID != "" {
+			extra["station_id"] = opts.StationID
+		}
+		if opts.DeviceID != "" {
+			extra["device_id"] = opts.DeviceID
+		}
 	}
 	data, err := c.uploadFile(ctx, "/services/calibrate", "file", imagePath, extra)
 	if err != nil {
@@ -22,6 +27,7 @@ func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath
 
 type CalibrateOptions struct {
 	StationID string
+	DeviceID  string
 }
 
 type CreateSessionRequest struct {
@@ -242,8 +248,13 @@ func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPat
 		"provider_id": providerID,
 		"program_id":  programID,
 	}
-	if opts != nil && opts.StationID != "" {
-		extra["station_id"] = opts.StationID
+	if opts != nil {
+		if opts.StationID != "" {
+			extra["station_id"] = opts.StationID
+		}
+		if opts.DeviceID != "" {
+			extra["device_id"] = opts.DeviceID
+		}
 	}
 	data, err := c.uploadFile(ctx, "/services/transcribe", "file", audioPath, extra)
 	if err != nil {
@@ -254,6 +265,7 @@ func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPat
 
 type TranscribeOptions struct {
 	StationID string
+	DeviceID  string
 }
 
 // --- Usage & Budget ---
@@ -272,6 +284,31 @@ func (c *Client) GetServiceUsageSummary(ctx context.Context) (*ServiceUsageSumma
 		return nil, err
 	}
 	return decode[ServiceUsageSummary](data)
+}
+
+func (c *Client) GetBillingSummaries(ctx context.Context) ([]map[string]any, error) {
+	data, err := c.get(ctx, "/services/billing/summaries")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[map[string]any](data)
+}
+
+func (c *Client) ListProgramProviders(ctx context.Context, programID string) ([]ServiceProvider, error) {
+	data, err := c.get(ctx, "/services/programs/"+programID+"/providers")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[ServiceProvider](data)
+}
+
+func (c *Client) EnableProgramProvider(ctx context.Context, programID, providerID string) error {
+	_, err := c.put(ctx, "/services/programs/"+programID+"/providers/"+providerID, nil)
+	return err
+}
+
+func (c *Client) DisableProgramProvider(ctx context.Context, programID, providerID string) error {
+	return c.del(ctx, "/services/programs/"+programID+"/providers/"+providerID)
 }
 
 func (c *Client) GetServiceBudget(ctx context.Context) (*ServiceBudget, error) {
