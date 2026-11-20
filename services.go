@@ -294,23 +294,6 @@ func (c *Client) GetBillingSummaries(ctx context.Context) ([]map[string]any, err
 	return decodeList[map[string]any](data)
 }
 
-func (c *Client) ListProgramProviders(ctx context.Context, programID string) ([]ServiceProvider, error) {
-	data, err := c.get(ctx, "/services/programs/"+programID+"/providers")
-	if err != nil {
-		return nil, err
-	}
-	return decodeList[ServiceProvider](data)
-}
-
-func (c *Client) EnableProgramProvider(ctx context.Context, programID, providerID string) error {
-	_, err := c.put(ctx, "/services/programs/"+programID+"/providers/"+providerID, nil)
-	return err
-}
-
-func (c *Client) DisableProgramProvider(ctx context.Context, programID, providerID string) error {
-	return c.del(ctx, "/services/programs/"+programID+"/providers/"+providerID)
-}
-
 func (c *Client) GetServiceBudget(ctx context.Context) (*ServiceBudget, error) {
 	data, err := c.get(ctx, "/services/budgets")
 	if err != nil {
