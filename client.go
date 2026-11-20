@@ -441,7 +441,7 @@ func (c *Client) invalidateSession(token string) {
 }
 
 func (c *Client) doViaSession(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
-	url := sess.Endpoint + "/api/v1" + path
+	url := sess.Endpoint + path
 	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
 		return nil, err
@@ -472,6 +472,10 @@ func (c *Client) doViaSession(ctx context.Context, sess *cachedSession, method, 
 		return nil, parseAPIError(resp, data)
 	}
 	return data, nil
+}
+
+func (c *Client) getViaSession(ctx context.Context, sess *cachedSession, path string) ([]byte, error) {
+	return c.doViaSession(ctx, sess, "GET", path, nil, "")
 }
 
 func (c *Client) uploadViaSession(ctx context.Context, sess *cachedSession, path, fieldName, filePath string, extraFields map[string]string) ([]byte, error) {

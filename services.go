@@ -17,7 +17,7 @@ func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath
 		sess, err := c.ensureSession(ctx, "calibrate", programID, deviceSerial)
 		if err == nil {
 			extra := map[string]string{"provider_id": providerID, "program_id": programID}
-			data, err := c.uploadViaSession(ctx, sess, "/calibrate", "file", imagePath, extra)
+			data, err := c.uploadViaSession(ctx, sess, "/api/v1/calibrate", "file", imagePath, extra)
 			if err == nil {
 				return decode[CalibrationResult](data)
 			}
@@ -252,7 +252,7 @@ func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse
 	if req.ProgramID != "" || req.DeviceSerial != "" {
 		sess, err := c.ensureSession(ctx, "invoke", req.ProgramID, req.DeviceSerial)
 		if err == nil {
-			data, err := c.postViaSession(ctx, sess, "/invoke", body)
+			data, err := c.postViaSession(ctx, sess, "/api/v1/invoke", body)
 			if err == nil {
 				return decode[InvokeResponse](data)
 			}
@@ -305,7 +305,7 @@ func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPat
 		sess, err := c.ensureSession(ctx, "transcribe", programID, deviceSerial)
 		if err == nil {
 			extra := map[string]string{"provider_id": providerID, "program_id": programID}
-			data, err := c.uploadViaSession(ctx, sess, "/transcribe", "file", audioPath, extra)
+			data, err := c.uploadViaSession(ctx, sess, "/api/v1/transcribe", "file", audioPath, extra)
 			if err == nil {
 				return decode[TranscribeResponse](data)
 			}
