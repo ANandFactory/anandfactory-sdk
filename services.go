@@ -1,32 +1,11 @@
 package anandfactory
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 )
 
 func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath string, opts *CalibrateOptions) (*CalibrationResult, error) {
-	deviceSerial := ""
-	if opts != nil {
-		deviceSerial = opts.DeviceSerial
-	}
-
-	if programID != "" || deviceSerial != "" {
-		sess, err := c.ensureSession(ctx, "calibrate", programID, deviceSerial)
-		if err == nil {
-			extra := map[string]string{"provider_id": providerID, "program_id": programID}
-			data, err := c.uploadViaSession(ctx, sess, "/api/v1/calibrate", "file", imagePath, extra)
-			if err == nil {
-				return decode[CalibrationResult](data)
-			}
-			if !isAuthError(err) {
-				return nil, err
-			}
-		}
-	}
-
 	extra := map[string]string{
 		"provider_id": providerID,
 		"program_id":  programID,
@@ -39,7 +18,23 @@ func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath
 			extra["device_id"] = opts.DeviceID
 		}
 	}
-	data, err := c.uploadFile(ctx, "/services/calibrate", "file", imagePath, extra)
+
+	deviceSerial := ""
+	if opts != nil {
+		deviceSerial = opts.DeviceSerial
+	}
+
+	var data []byte
+	var err error
+	if programID != "" || deviceSerial != "" {
+		if sess, serr := c.ensureSession(ctx, "calibrate", programID, deviceSerial); serr == nil {
+			data, err = c.uploadWithSession(ctx, sess, "/services/calibrate", "file", imagePath, extra)
+		} else {
+			data, err = c.uploadFile(ctx, "/services/calibrate", "file", imagePath, extra)
+		}
+	} else {
+		data, err = c.uploadFile(ctx, "/services/calibrate", "file", imagePath, extra)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -248,20 +243,6 @@ func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse
 	if req.MaxTokens > 0 {
 		body["max_tokens"] = req.MaxTokens
 	}
-
-	if req.ProgramID != "" || req.DeviceSerial != "" {
-		sess, err := c.ensureSession(ctx, "invoke", req.ProgramID, req.DeviceSerial)
-		if err == nil {
-			data, err := c.postViaSession(ctx, sess, "/api/v1/invoke", body)
-			if err == nil {
-				return decode[InvokeResponse](data)
-			}
-			if !isAuthError(err) {
-				return nil, err
-			}
-		}
-	}
-
 	if req.StationID != "" {
 		body["station_id"] = req.StationID
 	}
@@ -271,19 +252,22 @@ func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse
 	if req.DeviceID != "" {
 		body["device_id"] = req.DeviceID
 	}
-	data, err := c.post(ctx, "/services/invoke", body)
+
+	var data []byte
+	var err error
+	if req.ProgramID != "" || req.DeviceSerial != "" {
+		if sess, serr := c.ensureSession(ctx, "invoke", req.ProgramID, req.DeviceSerial); serr == nil {
+			data, err = c.postWithSession(ctx, sess, "/services/invoke", body)
+		} else {
+			data, err = c.post(ctx, "/services/invoke", body)
+		}
+	} else {
+		data, err = c.post(ctx, "/services/invoke", body)
+	}
 	if err != nil {
 		return nil, err
 	}
 	return decode[InvokeResponse](data)
-}
-
-func (c *Client) postViaSession(ctx context.Context, sess *cachedSession, path string, body any) ([]byte, error) {
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	return c.doViaSession(ctx, sess, "POST", path, bytes.NewReader(data), "application/json")
 }
 
 func isAuthError(err error) bool {
@@ -296,25 +280,6 @@ func isAuthError(err error) bool {
 // --- Transcribe ---
 
 func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPath string, opts *TranscribeOptions) (*TranscribeResponse, error) {
-	deviceSerial := ""
-	if opts != nil {
-		deviceSerial = opts.DeviceSerial
-	}
-
-	if programID != "" || deviceSerial != "" {
-		sess, err := c.ensureSession(ctx, "transcribe", programID, deviceSerial)
-		if err == nil {
-			extra := map[string]string{"provider_id": providerID, "program_id": programID}
-			data, err := c.uploadViaSession(ctx, sess, "/api/v1/transcribe", "file", audioPath, extra)
-			if err == nil {
-				return decode[TranscribeResponse](data)
-			}
-			if !isAuthError(err) {
-				return nil, err
-			}
-		}
-	}
-
 	extra := map[string]string{
 		"provider_id": providerID,
 		"program_id":  programID,
@@ -327,7 +292,23 @@ func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPat
 			extra["device_id"] = opts.DeviceID
 		}
 	}
-	data, err := c.uploadFile(ctx, "/services/transcribe", "file", audioPath, extra)
+
+	deviceSerial := ""
+	if opts != nil {
+		deviceSerial = opts.DeviceSerial
+	}
+
+	var data []byte
+	var err error
+	if programID != "" || deviceSerial != "" {
+		if sess, serr := c.ensureSession(ctx, "transcribe", programID, deviceSerial); serr == nil {
+			data, err = c.uploadWithSession(ctx, sess, "/services/transcribe", "file", audioPath, extra)
+		} else {
+			data, err = c.uploadFile(ctx, "/services/transcribe", "file", audioPath, extra)
+		}
+	} else {
+		data, err = c.uploadFile(ctx, "/services/transcribe", "file", audioPath, extra)
+	}
 	if err != nil {
 		return nil, err
 	}

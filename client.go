@@ -440,9 +440,8 @@ func (c *Client) invalidateSession(token string) {
 	}
 }
 
-func (c *Client) doViaSession(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
-	url := sess.Endpoint + path
-	req, err := http.NewRequestWithContext(ctx, method, url, body)
+func (c *Client) doWithSessionToken(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.url(path), body)
 	if err != nil {
 		return nil, err
 	}
@@ -474,11 +473,23 @@ func (c *Client) doViaSession(ctx context.Context, sess *cachedSession, method, 
 	return data, nil
 }
 
-func (c *Client) getViaSession(ctx context.Context, sess *cachedSession, path string) ([]byte, error) {
-	return c.doViaSession(ctx, sess, "GET", path, nil, "")
+func (c *Client) getWithSession(ctx context.Context, sess *cachedSession, path string) ([]byte, error) {
+	return c.doWithSessionToken(ctx, sess, "GET", path, nil, "")
 }
 
-func (c *Client) uploadViaSession(ctx context.Context, sess *cachedSession, path, fieldName, filePath string, extraFields map[string]string) ([]byte, error) {
+func (c *Client) postWithSession(ctx context.Context, sess *cachedSession, path string, body any) ([]byte, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	return c.doWithSessionToken(ctx, sess, "POST", path, bytes.NewReader(data), "application/json")
+}
+
+func (c *Client) postMultipartWithSession(ctx context.Context, sess *cachedSession, path, contentType string, body io.Reader) ([]byte, error) {
+	return c.doWithSessionToken(ctx, sess, "POST", path, body, contentType)
+}
+
+func (c *Client) uploadWithSession(ctx context.Context, sess *cachedSession, path, fieldName, filePath string, extraFields map[string]string) ([]byte, error) {
 	file, err := os.Open(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("open file: %w", err)
@@ -499,7 +510,7 @@ func (c *Client) uploadViaSession(ctx context.Context, sess *cachedSession, path
 	}
 	w.Close()
 
-	return c.doViaSession(ctx, sess, "POST", path, &buf, w.FormDataContentType())
+	return c.doWithSessionToken(ctx, sess, "POST", path, &buf, w.FormDataContentType())
 }
 
 func parseAPIError(resp *http.Response, data []byte) *APIError {
