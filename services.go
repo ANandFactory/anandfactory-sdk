@@ -1,11 +1,32 @@
 package anandfactory
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 )
 
 func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath string, opts *CalibrateOptions) (*CalibrationResult, error) {
+	deviceSerial := ""
+	if opts != nil {
+		deviceSerial = opts.DeviceSerial
+	}
+
+	if programID != "" || deviceSerial != "" {
+		sess, err := c.ensureSession(ctx, "calibrate", programID, deviceSerial)
+		if err == nil {
+			extra := map[string]string{"provider_id": providerID, "program_id": programID}
+			data, err := c.uploadViaSession(ctx, sess, "/calibrate", "file", imagePath, extra)
+			if err == nil {
+				return decode[CalibrationResult](data)
+			}
+			if !isAuthError(err) {
+				return nil, err
+			}
+		}
+	}
+
 	extra := map[string]string{
 		"provider_id": providerID,
 		"program_id":  programID,
@@ -26,8 +47,9 @@ func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath
 }
 
 type CalibrateOptions struct {
-	StationID string
-	DeviceID  string
+	StationID    string
+	DeviceID     string
+	DeviceSerial string
 }
 
 type CreateSessionRequest struct {
@@ -207,13 +229,14 @@ func (c *Client) GetProviderInstructions(ctx context.Context, id string, showCre
 // --- Invoke ---
 
 type InvokeRequest struct {
-	ProviderID string `json:"provider_id"`
-	Model      string `json:"model"`
-	Messages   any    `json:"messages"`
-	MaxTokens  int    `json:"max_tokens,omitempty"`
-	StationID  string `json:"station_id,omitempty"`
-	ProgramID  string `json:"program_id,omitempty"`
-	DeviceID   string `json:"device_id,omitempty"`
+	ProviderID   string `json:"provider_id"`
+	Model        string `json:"model"`
+	Messages     any    `json:"messages"`
+	MaxTokens    int    `json:"max_tokens,omitempty"`
+	StationID    string `json:"station_id,omitempty"`
+	ProgramID    string `json:"program_id,omitempty"`
+	DeviceID     string `json:"device_id,omitempty"`
+	DeviceSerial string `json:"device_serial,omitempty"`
 }
 
 func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse, error) {
@@ -225,6 +248,20 @@ func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse
 	if req.MaxTokens > 0 {
 		body["max_tokens"] = req.MaxTokens
 	}
+
+	if req.ProgramID != "" || req.DeviceSerial != "" {
+		sess, err := c.ensureSession(ctx, "invoke", req.ProgramID, req.DeviceSerial)
+		if err == nil {
+			data, err := c.postViaSession(ctx, sess, "/invoke", body)
+			if err == nil {
+				return decode[InvokeResponse](data)
+			}
+			if !isAuthError(err) {
+				return nil, err
+			}
+		}
+	}
+
 	if req.StationID != "" {
 		body["station_id"] = req.StationID
 	}
@@ -241,9 +278,43 @@ func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse
 	return decode[InvokeResponse](data)
 }
 
+func (c *Client) postViaSession(ctx context.Context, sess *cachedSession, path string, body any) ([]byte, error) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	return c.doViaSession(ctx, sess, "POST", path, bytes.NewReader(data), "application/json")
+}
+
+func isAuthError(err error) bool {
+	if e, ok := err.(*APIError); ok {
+		return e.StatusCode == 401 || e.StatusCode == 403
+	}
+	return false
+}
+
 // --- Transcribe ---
 
 func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPath string, opts *TranscribeOptions) (*TranscribeResponse, error) {
+	deviceSerial := ""
+	if opts != nil {
+		deviceSerial = opts.DeviceSerial
+	}
+
+	if programID != "" || deviceSerial != "" {
+		sess, err := c.ensureSession(ctx, "transcribe", programID, deviceSerial)
+		if err == nil {
+			extra := map[string]string{"provider_id": providerID, "program_id": programID}
+			data, err := c.uploadViaSession(ctx, sess, "/transcribe", "file", audioPath, extra)
+			if err == nil {
+				return decode[TranscribeResponse](data)
+			}
+			if !isAuthError(err) {
+				return nil, err
+			}
+		}
+	}
+
 	extra := map[string]string{
 		"provider_id": providerID,
 		"program_id":  programID,
@@ -264,8 +335,9 @@ func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPat
 }
 
 type TranscribeOptions struct {
-	StationID string
-	DeviceID  string
+	StationID    string
+	DeviceID     string
+	DeviceSerial string
 }
 
 // --- Usage & Budget ---

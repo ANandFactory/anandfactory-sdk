@@ -28,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -40,6 +41,14 @@ type Client struct {
 	transport  *transport
 	hc         *http.Client
 	pollPolicy *PollPolicy
+	sessions   map[string]*cachedSession
+	sessionMu  sync.Mutex
+}
+
+type cachedSession struct {
+	Token     string
+	Endpoint  string
+	ExpiresAt time.Time
 }
 
 // New creates a client for the given server URL and auth token.
@@ -55,6 +64,7 @@ func New(baseURL, token string) *Client {
 		baseURL:   strings.TrimRight(baseURL, "/"),
 		transport: t,
 		hc:        hc,
+		sessions:  make(map[string]*cachedSession),
 	}
 }
 
@@ -388,6 +398,104 @@ func (c *Client) downloadToFile(ctx context.Context, path, destPath string) erro
 
 	_, err = io.Copy(out, resp.Body)
 	return err
+}
+
+func (c *Client) ensureSession(ctx context.Context, service, programID, deviceSerial string) (*cachedSession, error) {
+	key := service + ":" + programID
+	c.sessionMu.Lock()
+	if s, ok := c.sessions[key]; ok && time.Now().Before(s.ExpiresAt.Add(-time.Minute)) {
+		c.sessionMu.Unlock()
+		return s, nil
+	}
+	c.sessionMu.Unlock()
+
+	sess, err := c.CreateServiceSession(ctx, CreateSessionRequest{
+		Service:      service,
+		ProgramID:    programID,
+		DeviceSerial: deviceSerial,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	expiresAt, _ := time.Parse(time.RFC3339, sess.ExpiresAt)
+	entry := &cachedSession{
+		Token:     sess.SessionToken,
+		Endpoint:  strings.TrimRight(sess.Endpoint, "/"),
+		ExpiresAt: expiresAt,
+	}
+	c.sessionMu.Lock()
+	c.sessions[key] = entry
+	c.sessionMu.Unlock()
+	return entry, nil
+}
+
+func (c *Client) invalidateSession(token string) {
+	c.sessionMu.Lock()
+	defer c.sessionMu.Unlock()
+	for k, s := range c.sessions {
+		if s.Token == token {
+			delete(c.sessions, k)
+		}
+	}
+}
+
+func (c *Client) doViaSession(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
+	url := sess.Endpoint + "/api/v1" + path
+	req, err := http.NewRequestWithContext(ctx, method, url, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+sess.Token)
+	req.Header.Set("X-Request-ID", generateRequestID())
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	if c.transport.userAgent != "" {
+		req.Header.Set("User-Agent", c.transport.userAgent)
+	}
+
+	resp, err := c.transport.base.RoundTrip(req)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read response: %w", err)
+	}
+	if resp.StatusCode == http.StatusUnauthorized {
+		c.invalidateSession(sess.Token)
+		return nil, parseAPIError(resp, data)
+	}
+	if resp.StatusCode >= 400 {
+		return nil, parseAPIError(resp, data)
+	}
+	return data, nil
+}
+
+func (c *Client) uploadViaSession(ctx context.Context, sess *cachedSession, path, fieldName, filePath string, extraFields map[string]string) ([]byte, error) {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return nil, fmt.Errorf("open file: %w", err)
+	}
+	defer file.Close()
+
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	for k, v := range extraFields {
+		w.WriteField(k, v)
+	}
+	part, err := w.CreateFormFile(fieldName, filepath.Base(filePath))
+	if err != nil {
+		return nil, err
+	}
+	if _, err := io.Copy(part, file); err != nil {
+		return nil, err
+	}
+	w.Close()
+
+	return c.doViaSession(ctx, sess, "POST", path, &buf, w.FormDataContentType())
 }
 
 func parseAPIError(resp *http.Response, data []byte) *APIError {
