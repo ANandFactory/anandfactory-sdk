@@ -7,8 +7,28 @@ import (
 	"mime/multipart"
 )
 
-func (c *Client) MediaSegments(ctx context.Context, uid, rootID string) ([]MediaSegment, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/media/segments?uid=%s&root_id=%s", uid, rootID))
+type MediaDevice struct {
+	RootID    string `json:"root_id"`
+	Watermark uint64 `json:"watermark"`
+}
+
+func (c *Client) MediaDevices(ctx context.Context) ([]MediaDevice, error) {
+	data, err := c.get(ctx, "/services/media/devices")
+	if err != nil {
+		return nil, err
+	}
+	type resp struct {
+		Devices []MediaDevice `json:"devices"`
+	}
+	r, err := decode[resp](data)
+	if err != nil {
+		return nil, err
+	}
+	return r.Devices, nil
+}
+
+func (c *Client) MediaSegments(ctx context.Context, rootID string) ([]MediaSegment, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/media/segments?root_id=%s", rootID))
 	if err != nil {
 		return nil, err
 	}
@@ -22,8 +42,8 @@ func (c *Client) MediaSegments(ctx context.Context, uid, rootID string) ([]Media
 	return r.Segments, nil
 }
 
-func (c *Client) MediaEntries(ctx context.Context, uid, rootID string, fromMs, toMs int64) ([]MediaEntry, error) {
-	path := fmt.Sprintf("/services/media/entries?uid=%s&root_id=%s", uid, rootID)
+func (c *Client) MediaEntries(ctx context.Context, rootID string, fromMs, toMs int64) ([]MediaEntry, error) {
+	path := fmt.Sprintf("/services/media/entries?root_id=%s", rootID)
 	if fromMs > 0 {
 		path += fmt.Sprintf("&from=%d", fromMs)
 	}
@@ -44,16 +64,16 @@ func (c *Client) MediaEntries(ctx context.Context, uid, rootID string, fromMs, t
 	return r.Entries, nil
 }
 
-func (c *Client) MediaStatus(ctx context.Context, uid, rootID string) (*MediaStatus, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/media/status?uid=%s&root_id=%s", uid, rootID))
+func (c *Client) MediaStatus(ctx context.Context, rootID string) (*MediaStatus, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/media/status?root_id=%s", rootID))
 	if err != nil {
 		return nil, err
 	}
 	return decode[MediaStatus](data)
 }
 
-func (c *Client) MediaTranscripts(ctx context.Context, uid, rootID string, fromMs, toMs int64) ([]MediaTranscript, error) {
-	path := fmt.Sprintf("/services/media/transcripts?uid=%s&root_id=%s", uid, rootID)
+func (c *Client) MediaTranscripts(ctx context.Context, rootID string, fromMs, toMs int64) ([]MediaTranscript, error) {
+	path := fmt.Sprintf("/services/media/transcripts?root_id=%s", rootID)
 	if fromMs > 0 {
 		path += fmt.Sprintf("&from=%d", fromMs)
 	}
@@ -74,8 +94,8 @@ func (c *Client) MediaTranscripts(ctx context.Context, uid, rootID string, fromM
 	return r.Transcripts, nil
 }
 
-func (c *Client) MediaHooks(ctx context.Context, uid string) ([]MediaHookStatus, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/media/hooks?uid=%s", uid))
+func (c *Client) MediaHooks(ctx context.Context) ([]MediaHookStatus, error) {
+	data, err := c.get(ctx, "/services/media/hooks")
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +169,6 @@ func (c *Client) MediaHookDelete(ctx context.Context, name string) error {
 // --- Media ingest (offline sync) ---
 
 type MediaSyncHelloRequest struct {
-	UID     string `json:"uid"`
 	RootID  string `json:"root_id"`
 	SafeSeq uint64 `json:"safe_seq"`
 }
@@ -160,7 +179,7 @@ type MediaSyncHelloResponse struct {
 
 func (c *Client) MediaSyncHello(ctx context.Context, req MediaSyncHelloRequest) (*MediaSyncHelloResponse, error) {
 	data, err := c.post(ctx, "/services/media/sync", map[string]any{
-		"uid": req.UID, "root_id": req.RootID, "safe_seq": req.SafeSeq,
+		"root_id": req.RootID, "safe_seq": req.SafeSeq,
 	})
 	if err != nil {
 		return nil, err
@@ -179,7 +198,6 @@ type MediaChunk struct {
 }
 
 type MediaSyncChunksRequest struct {
-	UID    string       `json:"uid"`
 	RootID string       `json:"root_id"`
 	Chunks []MediaChunk `json:"chunks"`
 }
@@ -190,7 +208,7 @@ type MediaSyncChunksResponse struct {
 
 func (c *Client) MediaSyncChunks(ctx context.Context, req MediaSyncChunksRequest) (*MediaSyncChunksResponse, error) {
 	data, err := c.post(ctx, "/services/media/sync/chunks", map[string]any{
-		"uid": req.UID, "root_id": req.RootID, "chunks": req.Chunks,
+		"root_id": req.RootID, "chunks": req.Chunks,
 	})
 	if err != nil {
 		return nil, err
@@ -199,7 +217,6 @@ func (c *Client) MediaSyncChunks(ctx context.Context, req MediaSyncChunksRequest
 }
 
 type MediaDurableAckRequest struct {
-	UID       string   `json:"uid"`
 	RootID    string   `json:"root_id"`
 	ChunkSeqs []uint64 `json:"chunk_seqs"`
 }
@@ -210,7 +227,7 @@ type MediaDurableAckResponse struct {
 
 func (c *Client) MediaSyncDurableAck(ctx context.Context, req MediaDurableAckRequest) (*MediaDurableAckResponse, error) {
 	data, err := c.post(ctx, "/services/media/sync/durable-ack", map[string]any{
-		"uid": req.UID, "root_id": req.RootID, "chunk_seqs": req.ChunkSeqs,
+		"root_id": req.RootID, "chunk_seqs": req.ChunkSeqs,
 	})
 	if err != nil {
 		return nil, err
@@ -218,11 +235,9 @@ func (c *Client) MediaSyncDurableAck(ctx context.Context, req MediaDurableAckReq
 	return decode[MediaDurableAckResponse](data)
 }
 
-// MediaSyncFiles uploads a raw audio file via multipart POST (spec §10 offline transport).
-func (c *Client) MediaSyncFiles(ctx context.Context, uid, rootID, relayID, codec string, sampleRate uint32, chunkSeq uint64, rootAt int64, data []byte) (*MediaSyncChunksResponse, error) {
+func (c *Client) MediaSyncFiles(ctx context.Context, rootID, relayID, codec string, sampleRate uint32, chunkSeq uint64, rootAt int64, data []byte) (*MediaSyncChunksResponse, error) {
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
-	w.WriteField("uid", uid)
 	w.WriteField("root_id", rootID)
 	w.WriteField("relay_id", relayID)
 	w.WriteField("codec", codec)
@@ -243,7 +258,6 @@ func (c *Client) MediaSyncFiles(ctx context.Context, uid, rootID, relayID, codec
 	return decode[MediaSyncChunksResponse](resp)
 }
 
-// MediaStreamEndpoint returns the WebSocket URL for live media streaming.
 func (c *Client) MediaStreamEndpoint(ctx context.Context) (string, error) {
 	data, err := c.get(ctx, "/services/media/stream")
 	if err != nil {
@@ -256,9 +270,8 @@ func (c *Client) MediaStreamEndpoint(ctx context.Context) (string, error) {
 	return r.WSEndpoint, nil
 }
 
-// MediaDownload downloads raw media bytes for a time range.
-func (c *Client) MediaDownload(ctx context.Context, uid, rootID string, fromMs, toMs int64) ([]byte, error) {
-	path := fmt.Sprintf("/services/media/download?uid=%s&root_id=%s", uid, rootID)
+func (c *Client) MediaDownload(ctx context.Context, rootID string, fromMs, toMs int64) ([]byte, error) {
+	path := fmt.Sprintf("/services/media/download?root_id=%s", rootID)
 	if fromMs > 0 {
 		path += fmt.Sprintf("&from=%d", fromMs)
 	}
@@ -268,9 +281,8 @@ func (c *Client) MediaDownload(ctx context.Context, uid, rootID string, fromMs, 
 	return c.get(ctx, path)
 }
 
-// MediaPlayback streams raw media for playback in a time range.
-func (c *Client) MediaPlayback(ctx context.Context, uid, rootID string, fromMs, toMs int64) ([]byte, error) {
-	path := fmt.Sprintf("/services/media/playback?uid=%s&root_id=%s", uid, rootID)
+func (c *Client) MediaPlayback(ctx context.Context, rootID string, fromMs, toMs int64) ([]byte, error) {
+	path := fmt.Sprintf("/services/media/playback?root_id=%s", rootID)
 	if fromMs > 0 {
 		path += fmt.Sprintf("&from=%d", fromMs)
 	}
