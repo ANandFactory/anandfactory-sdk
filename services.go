@@ -27,9 +27,10 @@ func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath
 	var data []byte
 	var err error
 	if programID != "" || deviceSerial != "" {
-		if sess, serr := c.ensureSession(ctx, "calibrate", programID, deviceSerial); serr == nil {
-			data, err = c.uploadWithSession(ctx, sess, "/services/calibrate", "file", imagePath, extra)
-		} else {
+		data, err = c.sessionDo(ctx, "calibrate", programID, deviceSerial, func(sess *cachedSession) ([]byte, error) {
+			return c.uploadViaEndpoint(ctx, sess, "/api/v1/services/calibrate", "file", imagePath, extra)
+		})
+		if err != nil {
 			data, err = c.uploadFile(ctx, "/services/calibrate", "file", imagePath, extra)
 		}
 	} else {
@@ -256,9 +257,10 @@ func (c *Client) Invoke(ctx context.Context, req InvokeRequest) (*InvokeResponse
 	var data []byte
 	var err error
 	if req.ProgramID != "" || req.DeviceSerial != "" {
-		if sess, serr := c.ensureSession(ctx, "invoke", req.ProgramID, req.DeviceSerial); serr == nil {
-			data, err = c.postWithSession(ctx, sess, "/services/invoke", body)
-		} else {
+		data, err = c.sessionDo(ctx, "invoke", req.ProgramID, req.DeviceSerial, func(sess *cachedSession) ([]byte, error) {
+			return c.postViaEndpoint(ctx, sess, "/api/v1/services/invoke", body)
+		})
+		if err != nil {
 			data, err = c.post(ctx, "/services/invoke", body)
 		}
 	} else {
@@ -301,9 +303,10 @@ func (c *Client) Transcribe(ctx context.Context, providerID, programID, audioPat
 	var data []byte
 	var err error
 	if programID != "" || deviceSerial != "" {
-		if sess, serr := c.ensureSession(ctx, "transcribe", programID, deviceSerial); serr == nil {
-			data, err = c.uploadWithSession(ctx, sess, "/services/transcribe", "file", audioPath, extra)
-		} else {
+		data, err = c.sessionDo(ctx, "transcribe", programID, deviceSerial, func(sess *cachedSession) ([]byte, error) {
+			return c.uploadViaEndpoint(ctx, sess, "/api/v1/services/transcribe", "file", audioPath, extra)
+		})
+		if err != nil {
 			data, err = c.uploadFile(ctx, "/services/transcribe", "file", audioPath, extra)
 		}
 	} else {

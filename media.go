@@ -33,20 +33,17 @@ func (c *Client) MediaDevices(ctx context.Context) ([]MediaDevice, error) {
 }
 
 func (c *Client) MediaSegments(ctx context.Context, rootID string) ([]MediaSegment, error) {
-	if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
-		data, err := c.getViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/segments", rootID))
-		if err == nil {
-			type resp struct{ Segments []MediaSegment `json:"segments"` }
-			r, _ := decode[resp](data)
-			if r != nil {
-				return r.Segments, nil
-			}
-		}
-		if !isAuthError(err) {
-			return nil, err
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/segments", rootID))
+	})
+	if err == nil {
+		type resp struct{ Segments []MediaSegment `json:"segments"` }
+		r, derr := decode[resp](data)
+		if derr == nil {
+			return r.Segments, nil
 		}
 	}
-	data, err := c.get(ctx, fmt.Sprintf("/services/media/segments?root_id=%s", rootID))
+	data, err = c.get(ctx, fmt.Sprintf("/services/media/segments?root_id=%s", rootID))
 	if err != nil {
 		return nil, err
 	}
@@ -74,17 +71,14 @@ func (c *Client) MediaEntries(ctx context.Context, rootID string, fromMs, toMs i
 			directPath += fmt.Sprintf("to=%d", toMs)
 		}
 	}
-	if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
-		data, err := c.getViaEndpoint(ctx, sess, directPath)
-		if err == nil {
-			type resp struct{ Entries []MediaEntry `json:"entries"` }
-			r, _ := decode[resp](data)
-			if r != nil {
-				return r.Entries, nil
-			}
-		}
-		if !isAuthError(err) {
-			return nil, err
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, directPath)
+	})
+	if err == nil {
+		type resp struct{ Entries []MediaEntry `json:"entries"` }
+		r, derr := decode[resp](data)
+		if derr == nil {
+			return r.Entries, nil
 		}
 	}
 	proxyPath := fmt.Sprintf("/services/media/entries?root_id=%s", rootID)
@@ -94,7 +88,7 @@ func (c *Client) MediaEntries(ctx context.Context, rootID string, fromMs, toMs i
 	if toMs > 0 {
 		proxyPath += fmt.Sprintf("&to=%d", toMs)
 	}
-	data, err := c.get(ctx, proxyPath)
+	data, err = c.get(ctx, proxyPath)
 	if err != nil {
 		return nil, err
 	}
@@ -109,16 +103,13 @@ func (c *Client) MediaEntries(ctx context.Context, rootID string, fromMs, toMs i
 }
 
 func (c *Client) MediaStatus(ctx context.Context, rootID string) (*MediaStatus, error) {
-	if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
-		data, err := c.getViaEndpoint(ctx, sess, fmt.Sprintf("/status/%s", rootID))
-		if err == nil {
-			return decode[MediaStatus](data)
-		}
-		if !isAuthError(err) {
-			return nil, err
-		}
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/status/%s", rootID))
+	})
+	if err == nil {
+		return decode[MediaStatus](data)
 	}
-	data, err := c.get(ctx, fmt.Sprintf("/services/media/status?root_id=%s", rootID))
+	data, err = c.get(ctx, fmt.Sprintf("/services/media/status?root_id=%s", rootID))
 	if err != nil {
 		return nil, err
 	}
@@ -139,17 +130,14 @@ func (c *Client) MediaTranscripts(ctx context.Context, rootID string, fromMs, to
 			directPath += fmt.Sprintf("to=%d", toMs)
 		}
 	}
-	if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
-		data, err := c.getViaEndpoint(ctx, sess, directPath)
-		if err == nil {
-			type resp struct{ Transcripts []MediaTranscript `json:"transcripts"` }
-			r, _ := decode[resp](data)
-			if r != nil {
-				return r.Transcripts, nil
-			}
-		}
-		if !isAuthError(err) {
-			return nil, err
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, directPath)
+	})
+	if err == nil {
+		type resp struct{ Transcripts []MediaTranscript `json:"transcripts"` }
+		r, derr := decode[resp](data)
+		if derr == nil {
+			return r.Transcripts, nil
 		}
 	}
 	proxyPath := fmt.Sprintf("/services/media/transcripts?root_id=%s", rootID)
@@ -159,7 +147,7 @@ func (c *Client) MediaTranscripts(ctx context.Context, rootID string, fromMs, to
 	if toMs > 0 {
 		proxyPath += fmt.Sprintf("&to=%d", toMs)
 	}
-	data, err := c.get(ctx, proxyPath)
+	data, err = c.get(ctx, proxyPath)
 	if err != nil {
 		return nil, err
 	}
@@ -258,16 +246,13 @@ type MediaSyncHelloResponse struct {
 
 func (c *Client) MediaSyncHello(ctx context.Context, req MediaSyncHelloRequest) (*MediaSyncHelloResponse, error) {
 	body := map[string]any{"root_id": req.RootID, "safe_seq": req.SafeSeq}
-	if sess, err := c.ensureMediaSession(ctx, req.RootID); err == nil {
-		data, err := c.postViaEndpoint(ctx, sess, "/sync", body)
-		if err == nil {
-			return decode[MediaSyncHelloResponse](data)
-		}
-		if !isAuthError(err) {
-			return nil, err
-		}
+	data, err := c.sessionDo(ctx, "media", "", req.RootID, func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, "/sync", body)
+	})
+	if err == nil {
+		return decode[MediaSyncHelloResponse](data)
 	}
-	data, err := c.post(ctx, "/services/media/sync", body)
+	data, err = c.post(ctx, "/services/media/sync", body)
 	if err != nil {
 		return nil, err
 	}
@@ -295,16 +280,13 @@ type MediaSyncChunksResponse struct {
 
 func (c *Client) MediaSyncChunks(ctx context.Context, req MediaSyncChunksRequest) (*MediaSyncChunksResponse, error) {
 	body := map[string]any{"root_id": req.RootID, "chunks": req.Chunks}
-	if sess, err := c.ensureMediaSession(ctx, req.RootID); err == nil {
-		data, err := c.postViaEndpoint(ctx, sess, "/sync/chunks", body)
-		if err == nil {
-			return decode[MediaSyncChunksResponse](data)
-		}
-		if !isAuthError(err) {
-			return nil, err
-		}
+	data, err := c.sessionDo(ctx, "media", "", req.RootID, func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, "/sync/chunks", body)
+	})
+	if err == nil {
+		return decode[MediaSyncChunksResponse](data)
 	}
-	data, err := c.post(ctx, "/services/media/sync/chunks", body)
+	data, err = c.post(ctx, "/services/media/sync/chunks", body)
 	if err != nil {
 		return nil, err
 	}
@@ -322,23 +304,20 @@ type MediaDurableAckResponse struct {
 
 func (c *Client) MediaSyncDurableAck(ctx context.Context, req MediaDurableAckRequest) (*MediaDurableAckResponse, error) {
 	body := map[string]any{"root_id": req.RootID, "chunk_seqs": req.ChunkSeqs}
-	if sess, err := c.ensureMediaSession(ctx, req.RootID); err == nil {
-		data, err := c.postViaEndpoint(ctx, sess, "/sync/durable-ack", body)
-		if err == nil {
-			return decode[MediaDurableAckResponse](data)
-		}
-		if !isAuthError(err) {
-			return nil, err
-		}
+	data, err := c.sessionDo(ctx, "media", "", req.RootID, func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, "/sync/durable-ack", body)
+	})
+	if err == nil {
+		return decode[MediaDurableAckResponse](data)
 	}
-	data, err := c.post(ctx, "/services/media/sync/durable-ack", body)
+	data, err = c.post(ctx, "/services/media/sync/durable-ack", body)
 	if err != nil {
 		return nil, err
 	}
 	return decode[MediaDurableAckResponse](data)
 }
 
-func (c *Client) MediaSyncFiles(ctx context.Context, rootID, relayID, codec string, sampleRate uint32, chunkSeq uint64, rootAt int64, data []byte) (*MediaSyncChunksResponse, error) {
+func (c *Client) MediaSyncFiles(ctx context.Context, rootID, relayID, codec string, sampleRate uint32, chunkSeq uint64, rootAt int64, fileData []byte) (*MediaSyncChunksResponse, error) {
 	buildBody := func() (*bytes.Buffer, string) {
 		body := &bytes.Buffer{}
 		w := multipart.NewWriter(body)
@@ -349,20 +328,17 @@ func (c *Client) MediaSyncFiles(ctx context.Context, rootID, relayID, codec stri
 		w.WriteField("chunk_seq", fmt.Sprintf("%d", chunkSeq))
 		w.WriteField("root_at", fmt.Sprintf("%d", rootAt))
 		part, _ := w.CreateFormFile("file", "audio.bin")
-		part.Write(data)
+		part.Write(fileData)
 		w.Close()
 		return body, w.FormDataContentType()
 	}
 
-	if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
 		body, ct := buildBody()
-		resp, err := c.doViaEndpoint(ctx, sess, "POST", "/sync/files", body, ct)
-		if err == nil {
-			return decode[MediaSyncChunksResponse](resp)
-		}
-		if !isAuthError(err) {
-			return nil, err
-		}
+		return c.doViaEndpoint(ctx, sess, "POST", "/sync/files", body, ct)
+	})
+	if err == nil {
+		return decode[MediaSyncChunksResponse](data)
 	}
 
 	body, ct := buildBody()
@@ -375,7 +351,8 @@ func (c *Client) MediaSyncFiles(ctx context.Context, rootID, relayID, codec stri
 
 func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string, error) {
 	if rootID != "" {
-		if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
+		sess, err := c.ensureMediaSession(ctx, rootID)
+		if err == nil {
 			wsBase := sess.Endpoint
 			wsBase = strings.Replace(wsBase, "https://", "wss://", 1)
 			wsBase = strings.Replace(wsBase, "http://", "ws://", 1)
@@ -407,14 +384,11 @@ func (c *Client) MediaDownload(ctx context.Context, rootID string, fromMs, toMs 
 			directPath += fmt.Sprintf("to=%d", toMs)
 		}
 	}
-	if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
-		data, err := c.getViaEndpoint(ctx, sess, directPath)
-		if err == nil {
-			return data, nil
-		}
-		if !isAuthError(err) {
-			return nil, err
-		}
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, directPath)
+	})
+	if err == nil {
+		return data, nil
 	}
 	proxyPath := fmt.Sprintf("/services/media/download?root_id=%s", rootID)
 	if fromMs > 0 {
@@ -440,14 +414,11 @@ func (c *Client) MediaPlayback(ctx context.Context, rootID string, fromMs, toMs 
 			directPath += fmt.Sprintf("to=%d", toMs)
 		}
 	}
-	if sess, err := c.ensureMediaSession(ctx, rootID); err == nil {
-		data, err := c.getViaEndpoint(ctx, sess, directPath)
-		if err == nil {
-			return data, nil
-		}
-		if !isAuthError(err) {
-			return nil, err
-		}
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, directPath)
+	})
+	if err == nil {
+		return data, nil
 	}
 	proxyPath := fmt.Sprintf("/services/media/playback?root_id=%s", rootID)
 	if fromMs > 0 {

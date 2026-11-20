@@ -41,7 +41,7 @@ type Client struct {
 	transport  *transport
 	hc         *http.Client
 	pollPolicy *PollPolicy
-	sessions   map[string]*cachedSession
+	sessions   map[string]*sessionState
 	sessionMu  sync.Mutex
 }
 
@@ -50,6 +50,21 @@ type cachedSession struct {
 	Endpoint  string
 	ExpiresAt time.Time
 }
+
+type sessionState struct {
+	session    *cachedSession
+	renewing   bool                // single-flight: true while a goroutine is renewing
+	failKind   sessionFailKind     // why the last renewal failed
+	failUntil  time.Time           // backoff: don't retry until this time
+}
+
+type sessionFailKind int
+
+const (
+	sessionOK         sessionFailKind = iota
+	sessionFailTransient              // 500, timeout — retry after cooldown
+	sessionFailPermanent              // 402, 403 — stop trying
+)
 
 // New creates a client for the given server URL and auth token.
 // The token can be a platform admin token (pa_...), org token, or station token (st_...).
@@ -64,7 +79,7 @@ func New(baseURL, token string) *Client {
 		baseURL:   strings.TrimRight(baseURL, "/"),
 		transport: t,
 		hc:        hc,
-		sessions:  make(map[string]*cachedSession),
+		sessions:  make(map[string]*sessionState),
 	}
 }
 
@@ -400,21 +415,76 @@ func (c *Client) downloadToFile(ctx context.Context, path, destPath string) erro
 	return err
 }
 
+const (
+	sessionRenewThreshold = 0.80 // start background renewal at 80% of TTL
+	sessionTransientCooldown = 30 * time.Second
+)
+
 func (c *Client) ensureSession(ctx context.Context, service, programID, deviceSerial string) (*cachedSession, error) {
-	key := service + ":" + programID
+	key := service + ":" + programID + ":" + deviceSerial
+	now := time.Now()
+
 	c.sessionMu.Lock()
-	if s, ok := c.sessions[key]; ok && time.Now().Before(s.ExpiresAt.Add(-time.Minute)) {
+	st, exists := c.sessions[key]
+
+	if exists {
+		// Permanent failure — don't retry
+		if st.failKind == sessionFailPermanent {
+			c.sessionMu.Unlock()
+			return nil, fmt.Errorf("session creation permanently failed for %s", key)
+		}
+		// Transient failure cooldown — don't spam
+		if st.failKind == sessionFailTransient && now.Before(st.failUntil) {
+			c.sessionMu.Unlock()
+			return nil, fmt.Errorf("session creation cooling down for %s", key)
+		}
+		// Valid session
+		if st.session != nil && now.Before(st.session.ExpiresAt.Add(-time.Minute)) {
+			sess := st.session
+			// Trigger background renewal when remaining TTL < 20% of 1 hour (< 12 min left)
+			renewAt := st.session.ExpiresAt.Add(-time.Duration(float64(time.Hour) * (1 - sessionRenewThreshold)))
+			if now.After(renewAt) && !st.renewing {
+				st.renewing = true
+				go c.backgroundRenew(key, service, programID, deviceSerial)
+			}
+			c.sessionMu.Unlock()
+			return sess, nil
+		}
+	}
+
+	// Need a new session — check if another goroutine is already renewing
+	if exists && st.renewing && st.session != nil && now.Before(st.session.ExpiresAt) {
+		// Still valid (just past the soft threshold), let background handle it
+		sess := st.session
 		c.sessionMu.Unlock()
-		return s, nil
+		return sess, nil
 	}
 	c.sessionMu.Unlock()
 
+	// Create session synchronously
+	return c.createAndCacheSession(ctx, key, service, programID, deviceSerial)
+}
+
+func (c *Client) createAndCacheSession(ctx context.Context, key, service, programID, deviceSerial string) (*cachedSession, error) {
 	sess, err := c.CreateServiceSession(ctx, CreateSessionRequest{
 		Service:      service,
 		ProgramID:    programID,
 		DeviceSerial: deviceSerial,
 	})
 	if err != nil {
+		c.sessionMu.Lock()
+		if c.sessions[key] == nil {
+			c.sessions[key] = &sessionState{}
+		}
+		st := c.sessions[key]
+		st.renewing = false
+		if isPermanentSessionError(err) {
+			st.failKind = sessionFailPermanent
+		} else {
+			st.failKind = sessionFailTransient
+			st.failUntil = time.Now().Add(sessionTransientCooldown)
+		}
+		c.sessionMu.Unlock()
 		return nil, err
 	}
 
@@ -424,20 +494,40 @@ func (c *Client) ensureSession(ctx context.Context, service, programID, deviceSe
 		Endpoint:  strings.TrimRight(sess.Endpoint, "/"),
 		ExpiresAt: expiresAt,
 	}
+
 	c.sessionMu.Lock()
-	c.sessions[key] = entry
+	c.sessions[key] = &sessionState{session: entry}
 	c.sessionMu.Unlock()
 	return entry, nil
+}
+
+func (c *Client) backgroundRenew(key, service, programID, deviceSerial string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	c.createAndCacheSession(ctx, key, service, programID, deviceSerial)
 }
 
 func (c *Client) invalidateSession(token string) {
 	c.sessionMu.Lock()
 	defer c.sessionMu.Unlock()
-	for k, s := range c.sessions {
-		if s.Token == token {
+	for k, st := range c.sessions {
+		if st.session != nil && st.session.Token == token {
 			delete(c.sessions, k)
 		}
 	}
+}
+
+func isPermanentSessionError(err error) bool {
+	if e, ok := err.(*APIError); ok {
+		switch e.StatusCode {
+		case 402, 403:
+			return true
+		}
+		if e.Message == "limit_exceeded" || e.Message == "billing_required" {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *Client) doViaEndpoint(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
@@ -486,56 +576,7 @@ func (c *Client) postViaEndpoint(ctx context.Context, sess *cachedSession, path 
 	return c.doViaEndpoint(ctx, sess, "POST", path, bytes.NewReader(data), "application/json")
 }
 
-func (c *Client) doWithSessionToken(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.url(path), body)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+sess.Token)
-	req.Header.Set("X-Request-ID", generateRequestID())
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	if c.transport.userAgent != "" {
-		req.Header.Set("User-Agent", c.transport.userAgent)
-	}
-
-	resp, err := c.transport.base.RoundTrip(req)
-	if err != nil {
-		return nil, fmt.Errorf("request failed: %w", err)
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
-	}
-	if resp.StatusCode == http.StatusUnauthorized {
-		c.invalidateSession(sess.Token)
-		return nil, parseAPIError(resp, data)
-	}
-	if resp.StatusCode >= 400 {
-		return nil, parseAPIError(resp, data)
-	}
-	return data, nil
-}
-
-func (c *Client) getWithSession(ctx context.Context, sess *cachedSession, path string) ([]byte, error) {
-	return c.doWithSessionToken(ctx, sess, "GET", path, nil, "")
-}
-
-func (c *Client) postWithSession(ctx context.Context, sess *cachedSession, path string, body any) ([]byte, error) {
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	return c.doWithSessionToken(ctx, sess, "POST", path, bytes.NewReader(data), "application/json")
-}
-
-func (c *Client) postMultipartWithSession(ctx context.Context, sess *cachedSession, path, contentType string, body io.Reader) ([]byte, error) {
-	return c.doWithSessionToken(ctx, sess, "POST", path, body, contentType)
-}
-
-func (c *Client) uploadWithSession(ctx context.Context, sess *cachedSession, path, fieldName, filePath string, extraFields map[string]string) ([]byte, error) {
+func (c *Client) uploadViaEndpoint(ctx context.Context, sess *cachedSession, path, fieldName, filePath string, extraFields map[string]string) ([]byte, error) {
 	file, err := os.Open(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("open file: %w", err)
@@ -556,7 +597,25 @@ func (c *Client) uploadWithSession(ctx context.Context, sess *cachedSession, pat
 	}
 	w.Close()
 
-	return c.doWithSessionToken(ctx, sess, "POST", path, &buf, w.FormDataContentType())
+	return c.doViaEndpoint(ctx, sess, "POST", path, &buf, w.FormDataContentType())
+}
+
+// sessionDo runs fn with a session. On 401, invalidates the session, gets a new one, and retries once.
+func (c *Client) sessionDo(ctx context.Context, service, programID, deviceSerial string, fn func(*cachedSession) ([]byte, error)) ([]byte, error) {
+	sess, err := c.ensureSession(ctx, service, programID, deviceSerial)
+	if err != nil {
+		return nil, err
+	}
+	data, err := fn(sess)
+	if err != nil && isAuthError(err) {
+		c.invalidateSession(sess.Token)
+		sess2, err2 := c.ensureSession(ctx, service, programID, deviceSerial)
+		if err2 != nil {
+			return nil, err // return original error
+		}
+		return fn(sess2)
+	}
+	return data, err
 }
 
 func parseAPIError(resp *http.Response, data []byte) *APIError {
