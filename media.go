@@ -1,10 +1,8 @@
 package anandfactory
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"mime/multipart"
 	"strings"
 )
 
@@ -120,23 +118,6 @@ func (c *Client) MediaTranscripts(ctx context.Context, rootID string, fromMs, to
 }
 
 // Hook CRUD — direct to media engine via session.
-
-func (c *Client) MediaHooks(ctx context.Context) ([]MediaHookStatus, error) {
-	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
-		return c.getViaEndpoint(ctx, sess, "/hooks")
-	})
-	if err != nil {
-		return nil, err
-	}
-	type resp struct {
-		Hooks []MediaHookStatus `json:"hooks"`
-	}
-	r, err := decode[resp](data)
-	if err != nil {
-		return nil, err
-	}
-	return r.Hooks, nil
-}
 
 func (c *Client) MediaHookList(ctx context.Context) ([]MediaHook, error) {
 	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
@@ -258,47 +239,6 @@ func (c *Client) MediaSyncChunks(ctx context.Context, req MediaSyncChunksRequest
 	return decode[MediaSyncChunksResponse](data)
 }
 
-type MediaDurableAckRequest struct {
-	RootID    string   `json:"root_id"`
-	ChunkSeqs []uint64 `json:"chunk_seqs"`
-}
-
-type MediaDurableAckResponse struct {
-	Safe []uint64 `json:"safe"`
-}
-
-func (c *Client) MediaSyncDurableAck(ctx context.Context, req MediaDurableAckRequest) (*MediaDurableAckResponse, error) {
-	body := map[string]any{"root_id": req.RootID, "chunk_seqs": req.ChunkSeqs}
-	data, err := c.sessionDo(ctx, "media", "", req.RootID, func(sess *cachedSession) ([]byte, error) {
-		return c.postViaEndpoint(ctx, sess, "/sync/durable-ack", body)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return decode[MediaDurableAckResponse](data)
-}
-
-func (c *Client) MediaSyncFiles(ctx context.Context, rootID, relayID, codec string, sampleRate uint32, chunkSeq uint64, rootAt int64, fileData []byte) (*MediaSyncChunksResponse, error) {
-	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
-		body := &bytes.Buffer{}
-		w := multipart.NewWriter(body)
-		w.WriteField("root_id", rootID)
-		w.WriteField("relay_id", relayID)
-		w.WriteField("codec", codec)
-		w.WriteField("sample_rate", fmt.Sprintf("%d", sampleRate))
-		w.WriteField("chunk_seq", fmt.Sprintf("%d", chunkSeq))
-		w.WriteField("root_at", fmt.Sprintf("%d", rootAt))
-		part, _ := w.CreateFormFile("file", "audio.bin")
-		part.Write(fileData)
-		w.Close()
-		return c.doViaEndpoint(ctx, sess, "POST", "/sync/files", body, w.FormDataContentType())
-	})
-	if err != nil {
-		return nil, err
-	}
-	return decode[MediaSyncChunksResponse](data)
-}
-
 func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string, error) {
 	if rootID != "" {
 		sess, err := c.ensureMediaSession(ctx, rootID)
@@ -356,4 +296,76 @@ func (c *Client) MediaPlayback(ctx context.Context, rootID string, fromMs, toMs 
 	return c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
 		return c.getViaEndpoint(ctx, sess, path)
 	})
+}
+
+// --- HLS streaming ---
+
+func (c *Client) MediaHLSPlaylistURL(ctx context.Context, rootID string, fromMs, toMs int64) (string, error) {
+	sess, err := c.ensureMediaSession(ctx, rootID)
+	if err != nil {
+		return "", err
+	}
+	u := sess.Endpoint + fmt.Sprintf("/media/%s/hls/playlist.m3u8", rootID)
+	if fromMs > 0 || toMs > 0 {
+		u += "?"
+		if fromMs > 0 {
+			u += fmt.Sprintf("from=%d", fromMs)
+			if toMs > 0 {
+				u += "&"
+			}
+		}
+		if toMs > 0 {
+			u += fmt.Sprintf("to=%d", toMs)
+		}
+	}
+	return u, nil
+}
+
+// --- Async export ---
+
+func (c *Client) MediaExportCreate(ctx context.Context, rootID string, fromMs, toMs int64, format, source string) (*MediaExportTask, error) {
+	body := map[string]any{"from": fromMs, "to": toMs, "format": format}
+	if source != "" {
+		body["source"] = source
+	}
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/export", rootID), body)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaExportTask](data)
+}
+
+func (c *Client) MediaExportStatus(ctx context.Context, rootID, taskID string) (*MediaExportTask, error) {
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/export/%s", rootID, taskID))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaExportTask](data)
+}
+
+func (c *Client) MediaExportDownload(ctx context.Context, rootID, taskID string) ([]byte, error) {
+	return c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/export/%s/download", rootID, taskID))
+	})
+}
+
+// --- Pending segment management ---
+
+func (c *Client) MediaPendingDelete(ctx context.Context, rootID, holdingKey string) error {
+	_, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return nil, c.deleteViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/pending/%s", rootID, holdingKey))
+	})
+	return err
+}
+
+func (c *Client) MediaPendingPromote(ctx context.Context, rootID, holdingKey string) error {
+	_, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		_, e := c.postViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/pending/%s/promote", rootID, holdingKey), nil)
+		return nil, e
+	})
+	return err
 }

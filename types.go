@@ -429,6 +429,22 @@ type DeviceServiceUsage struct {
 	TokensRemainingMonth   int    `json:"tokens_remaining_month,omitempty"`
 }
 
+type MediaExportTask struct {
+	ID          string `json:"id"`
+	RootID      string `json:"root_id"`
+	FromMs      int64  `json:"from_ms"`
+	ToMs        int64  `json:"to_ms"`
+	Format      string `json:"format"`
+	Source      string `json:"source,omitempty"`
+	Status      string `json:"status"`
+	DownloadURL string `json:"download_url,omitempty"`
+	DurationMs  int64  `json:"duration_ms,omitempty"`
+	SizeBytes   int64  `json:"size_bytes,omitempty"`
+	Error       string `json:"error,omitempty"`
+	CreatedAt   int64  `json:"created_at,omitempty"`
+	CompletedAt int64  `json:"completed_at,omitempty"`
+}
+
 type MediaSegment struct {
 	Path     string `json:"path"`
 	LSNStart uint64 `json:"lsn_start"`
