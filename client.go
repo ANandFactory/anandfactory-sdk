@@ -576,6 +576,11 @@ func (c *Client) postViaEndpoint(ctx context.Context, sess *cachedSession, path 
 	return c.doViaEndpoint(ctx, sess, "POST", path, bytes.NewReader(data), "application/json")
 }
 
+func (c *Client) deleteViaEndpoint(ctx context.Context, sess *cachedSession, path string) error {
+	_, err := c.doViaEndpoint(ctx, sess, "DELETE", path, nil, "")
+	return err
+}
+
 func (c *Client) uploadViaEndpoint(ctx context.Context, sess *cachedSession, path, fieldName, filePath string, extraFields map[string]string) ([]byte, error) {
 	file, err := os.Open(filePath)
 	if err != nil {
