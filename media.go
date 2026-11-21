@@ -6,6 +6,30 @@ import (
 	"strings"
 )
 
+// Media type constants.
+const (
+	MediaTypeAudio uint8 = 0
+	MediaTypeVideo uint8 = 1
+)
+
+// Audio codec constants.
+const (
+	CodecOpus      uint8 = 0
+	CodecOpusFS320 uint8 = 1
+	CodecPCM16     uint8 = 2
+	CodecPCM8      uint8 = 3
+	CodecMulaw     uint8 = 4
+	CodecAAC       uint8 = 5
+	CodecLC3       uint8 = 6
+)
+
+// Video codec constants.
+const (
+	CodecH264  uint8 = 16
+	CodecH265  uint8 = 17
+	CodecMJPEG uint8 = 18
+)
+
 func (c *Client) ensureMediaSession(ctx context.Context, rootID string) (*cachedSession, error) {
 	return c.ensureSession(ctx, "media", "", rootID)
 }
