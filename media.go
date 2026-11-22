@@ -211,58 +211,6 @@ func (c *Client) MediaHookDelete(ctx context.Context, name string) error {
 	return err
 }
 
-// --- Media ingest (offline sync) ---
-
-type MediaSyncHelloRequest struct {
-	RootID  string `json:"root_id"`
-	SafeSeq uint64 `json:"safe_seq"`
-}
-
-type MediaSyncHelloResponse struct {
-	Watermark uint64 `json:"watermark"`
-}
-
-func (c *Client) MediaSyncHello(ctx context.Context, req MediaSyncHelloRequest) (*MediaSyncHelloResponse, error) {
-	body := map[string]any{"root_id": req.RootID, "safe_seq": req.SafeSeq}
-	data, err := c.sessionDo(ctx, "media", "", req.RootID, func(sess *cachedSession) ([]byte, error) {
-		return c.postViaEndpoint(ctx, sess, "/sync", body)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return decode[MediaSyncHelloResponse](data)
-}
-
-type MediaChunk struct {
-	ChunkSeq   uint64 `json:"chunk_seq"`
-	MediaType  uint8  `json:"media_type"`
-	Codec      uint8  `json:"codec"`
-	SampleRate uint32 `json:"sample_rate"`
-	Channels   uint8  `json:"channels"`
-	DurationMs uint16 `json:"duration_ms"`
-	Data       string `json:"data"` // base64
-}
-
-type MediaSyncChunksRequest struct {
-	RootID string       `json:"root_id"`
-	Chunks []MediaChunk `json:"chunks"`
-}
-
-type MediaSyncChunksResponse struct {
-	SoftAck []uint64 `json:"soft_ack"`
-}
-
-func (c *Client) MediaSyncChunks(ctx context.Context, req MediaSyncChunksRequest) (*MediaSyncChunksResponse, error) {
-	body := map[string]any{"root_id": req.RootID, "chunks": req.Chunks}
-	data, err := c.sessionDo(ctx, "media", "", req.RootID, func(sess *cachedSession) ([]byte, error) {
-		return c.postViaEndpoint(ctx, sess, "/sync/chunks", body)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return decode[MediaSyncChunksResponse](data)
-}
-
 func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string, error) {
 	if rootID != "" {
 		sess, err := c.ensureMediaSession(ctx, rootID)
