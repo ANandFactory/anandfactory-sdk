@@ -161,10 +161,12 @@ func (c *Client) MediaHookList(ctx context.Context) ([]MediaHook, error) {
 }
 
 type MediaHookCreateRequest struct {
-	Name            string   `json:"name"`
-	URL             string   `json:"url"`
-	Events          []string `json:"events,omitempty"`
-	BatchIntervalMs int      `json:"batch_interval_ms,omitempty"`
+	Name            string          `json:"name"`
+	URL             string          `json:"url"`
+	Events          []string        `json:"events,omitempty"`
+	Lanes           []int           `json:"lanes,omitempty"`
+	Emits           []MediaEmitRule `json:"emits,omitempty"`
+	BatchIntervalMs int             `json:"batch_interval_ms,omitempty"`
 }
 
 func (c *Client) MediaHookCreate(ctx context.Context, req MediaHookCreateRequest) (*MediaHook, error) {
@@ -207,6 +209,38 @@ func (c *Client) MediaHookGetMetrics(ctx context.Context, name string) (*MediaHo
 func (c *Client) MediaHookDelete(ctx context.Context, name string) error {
 	_, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
 		return nil, c.deleteViaEndpoint(ctx, sess, fmt.Sprintf("/hooks/%s", name))
+	})
+	return err
+}
+
+func (c *Client) MediaHookSubscribers(ctx context.Context, hookName string) ([]MediaHookSubscriber, error) {
+	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/hooks/%s/subscribers", hookName))
+	})
+	if err != nil {
+		return nil, err
+	}
+	type resp struct {
+		Subscribers []MediaHookSubscriber `json:"subscribers"`
+	}
+	r, err := decode[resp](data)
+	if err != nil {
+		return nil, err
+	}
+	return r.Subscribers, nil
+}
+
+func (c *Client) MediaHookSubscribe(ctx context.Context, hookName, event, targetHook string) error {
+	payload := map[string]string{"event": event, "hook": targetHook}
+	_, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, fmt.Sprintf("/hooks/%s/subscribers", hookName), payload)
+	})
+	return err
+}
+
+func (c *Client) MediaHookUnsubscribe(ctx context.Context, hookName, targetHook string) error {
+	_, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return nil, c.deleteViaEndpoint(ctx, sess, fmt.Sprintf("/hooks/%s/subscribers/%s", hookName, targetHook))
 	})
 	return err
 }

@@ -480,15 +480,33 @@ type MediaHookStatus struct {
 }
 
 type MediaHook struct {
-	Name            string                 `json:"name"`
-	Type            string                 `json:"type"`
-	URL             string                 `json:"url,omitempty"`
-	Events          []string               `json:"events,omitempty"`
-	BatchIntervalMs int                    `json:"batch_interval_ms,omitempty"`
-	BatchSize       int                    `json:"batch_size,omitempty"`
-	Enabled         bool                   `json:"enabled"`
-	CreatedAt       time.Time              `json:"created_at"`
-	Metrics         *MediaHookMetrics      `json:"metrics,omitempty"`
+	Name            string            `json:"name"`
+	URL             string            `json:"url,omitempty"`
+	Events          []string          `json:"events,omitempty"`
+	Lanes           []int             `json:"lanes,omitempty"`
+	Emits           []MediaEmitRule   `json:"emits,omitempty"`
+	BatchIntervalMs int               `json:"batch_interval_ms,omitempty"`
+	Enabled         bool              `json:"enabled"`
+	CreatedAt       time.Time         `json:"created_at"`
+	Metrics         *MediaHookMetrics `json:"metrics,omitempty"`
+}
+
+type MediaEmitCondition struct {
+	Field      string `json:"field,omitempty"`
+	Equals     string `json:"equals,omitempty"`
+	HTTPStatus string `json:"http_status,omitempty"`
+}
+
+type MediaEmitRule struct {
+	Event   string             `json:"event"`
+	When    MediaEmitCondition `json:"when"`
+	Extract map[string]string  `json:"extract,omitempty"`
+}
+
+type MediaHookSubscriber struct {
+	HookName string `json:"hook_name"`
+	URL      string `json:"url"`
+	Event    string `json:"event"`
 }
 
 type MediaHookMetrics struct {
