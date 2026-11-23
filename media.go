@@ -2,6 +2,7 @@ package anandfactory
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -377,6 +378,50 @@ func (c *Client) MediaPendingPromote(ctx context.Context, rootID, holdingKey str
 }
 
 // --- Transcode Endpoints ---
+
+type MediaTranscodeStatusResponse struct {
+	Configured bool            `json:"configured"`
+	Active     bool            `json:"active"`
+	StreamURL  string          `json:"stream_url,omitempty"`
+	Error      string          `json:"error,omitempty"`
+	Hook       json.RawMessage `json:"hook,omitempty"`
+}
+
+type MediaTranscodeActivateResponse struct {
+	Status    string `json:"status"`
+	Hook      string `json:"hook"`
+	NotifyURL string `json:"notify_url,omitempty"`
+}
+
+func (c *Client) MediaTranscodeActivate(ctx context.Context) (*MediaTranscodeActivateResponse, error) {
+	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, "/transcode/activate", nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaTranscodeActivateResponse](data)
+}
+
+func (c *Client) MediaTranscodeDeactivate(ctx context.Context) (*MediaTranscodeActivateResponse, error) {
+	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, "/transcode/deactivate", nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaTranscodeActivateResponse](data)
+}
+
+func (c *Client) MediaTranscodeStatus(ctx context.Context) (*MediaTranscodeStatusResponse, error) {
+	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, "/transcode/status")
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaTranscodeStatusResponse](data)
+}
 
 func (c *Client) MediaTranscodeEndpointList(ctx context.Context) ([]MediaTranscodeEndpoint, error) {
 	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
