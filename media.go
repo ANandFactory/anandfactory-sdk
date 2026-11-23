@@ -375,3 +375,65 @@ func (c *Client) MediaPendingPromote(ctx context.Context, rootID, holdingKey str
 	})
 	return err
 }
+
+// --- Transcode Endpoints ---
+
+func (c *Client) MediaTranscodeEndpointList(ctx context.Context) ([]MediaTranscodeEndpoint, error) {
+	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, "/transcode/endpoints")
+	})
+	if err != nil {
+		return nil, err
+	}
+	type resp struct {
+		Endpoints []MediaTranscodeEndpoint `json:"endpoints"`
+	}
+	r, err := decode[resp](data)
+	if err != nil {
+		return nil, err
+	}
+	return r.Endpoints, nil
+}
+
+func (c *Client) MediaTranscodeEndpointCreate(ctx context.Context, req MediaTranscodeEndpointCreateRequest) (*MediaTranscodeEndpoint, error) {
+	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, "/transcode/endpoints", req)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaTranscodeEndpoint](data)
+}
+
+func (c *Client) MediaTranscodeEndpointGet(ctx context.Context, name string) (*MediaTranscodeEndpoint, error) {
+	data, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/transcode/endpoints/%s", name))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaTranscodeEndpoint](data)
+}
+
+func (c *Client) MediaTranscodeEndpointDelete(ctx context.Context, name string) error {
+	_, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		return nil, c.deleteViaEndpoint(ctx, sess, fmt.Sprintf("/transcode/endpoints/%s", name))
+	})
+	return err
+}
+
+func (c *Client) MediaTranscodeEndpointEnable(ctx context.Context, name string) error {
+	_, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		_, e := c.postViaEndpoint(ctx, sess, fmt.Sprintf("/transcode/endpoints/%s/enable", name), nil)
+		return nil, e
+	})
+	return err
+}
+
+func (c *Client) MediaTranscodeEndpointDisable(ctx context.Context, name string) error {
+	_, err := c.sessionDo(ctx, "media", "", "", func(sess *cachedSession) ([]byte, error) {
+		_, e := c.postViaEndpoint(ctx, sess, fmt.Sprintf("/transcode/endpoints/%s/disable", name), nil)
+		return nil, e
+	})
+	return err
+}
