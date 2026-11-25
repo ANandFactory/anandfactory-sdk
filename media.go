@@ -413,23 +413,6 @@ func (c *Client) MediaExportDownload(ctx context.Context, rootID, taskID string)
 	})
 }
 
-// --- Pending segment management ---
-
-func (c *Client) MediaPendingDelete(ctx context.Context, rootID, holdingKey string) error {
-	_, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
-		return nil, c.deleteViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/pending/%s", rootID, holdingKey))
-	})
-	return err
-}
-
-func (c *Client) MediaPendingPromote(ctx context.Context, rootID, holdingKey string) error {
-	_, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
-		_, e := c.postViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/pending/%s/promote", rootID, holdingKey), nil)
-		return nil, e
-	})
-	return err
-}
-
 // --- Transcode Endpoints ---
 
 type MediaTranscodeStatusResponse struct {
