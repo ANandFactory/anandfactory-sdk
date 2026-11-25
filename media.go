@@ -246,6 +246,59 @@ func (c *Client) MediaHookUnsubscribe(ctx context.Context, hookName, targetHook 
 	return err
 }
 
+// Share CRUD — per-device share management.
+
+func (c *Client) MediaShareList(ctx context.Context, rootID string) ([]MediaShare, error) {
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/shares", rootID))
+	})
+	if err != nil {
+		return nil, err
+	}
+	type resp struct {
+		Shares []MediaShare `json:"shares"`
+	}
+	r, err := decode[resp](data)
+	if err != nil {
+		return nil, err
+	}
+	return r.Shares, nil
+}
+
+func (c *Client) MediaShareCreate(ctx context.Context, rootID string, req MediaShareCreateRequest) (*MediaShare, error) {
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.postViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/shares", rootID), req)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[MediaShare](data)
+}
+
+func (c *Client) MediaShareRevoke(ctx context.Context, rootID, shareID string) error {
+	_, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return nil, c.deleteViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/shares/%s", rootID, shareID))
+	})
+	return err
+}
+
+func (c *Client) MediaShareMetrics(ctx context.Context, rootID, shareID string) (*MediaShareMetrics, error) {
+	data, err := c.sessionDo(ctx, "media", "", rootID, func(sess *cachedSession) ([]byte, error) {
+		return c.getViaEndpoint(ctx, sess, fmt.Sprintf("/media/%s/shares/%s/metrics", rootID, shareID))
+	})
+	if err != nil {
+		return nil, err
+	}
+	type resp struct {
+		Metrics MediaShareMetrics `json:"metrics"`
+	}
+	r, err := decode[resp](data)
+	if err != nil {
+		return nil, err
+	}
+	return &r.Metrics, nil
+}
+
 func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string, error) {
 	if rootID != "" {
 		sess, err := c.ensureMediaSession(ctx, rootID)

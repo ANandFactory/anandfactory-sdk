@@ -526,6 +526,42 @@ type MediaHookMetrics struct {
 	LastError          string  `json:"last_error,omitempty"`
 }
 
+type MediaShare struct {
+	ID          string   `json:"id"`
+	RootID      string   `json:"root_id"`
+	Scope       string   `json:"scope"`
+	FromMs      int64    `json:"from_ms,omitempty"`
+	ToMs        int64    `json:"to_ms,omitempty"`
+	Permissions []string `json:"permissions"`
+	ExpiresAt   *string  `json:"expires_at,omitempty"`
+	MaxUses     int      `json:"max_uses"`
+	CreatedBy   string   `json:"created_by,omitempty"`
+	CreatedAt   string   `json:"created_at"`
+	Revoked     bool     `json:"revoked"`
+	Active      bool     `json:"active"`
+	Metrics     *MediaShareMetrics `json:"metrics,omitempty"`
+}
+
+type MediaShareMetrics struct {
+	Views         int    `json:"views"`
+	ListenCount   int    `json:"listen_count"`
+	ViewCount     int    `json:"view_count"`
+	DownloadCount int    `json:"download_count"`
+	BytesServed   int64  `json:"bytes_served"`
+	UniqueIPs     int    `json:"unique_ips"`
+	FirstAccessed *string `json:"first_accessed_at,omitempty"`
+	LastAccessed  *string `json:"last_accessed_at,omitempty"`
+}
+
+type MediaShareCreateRequest struct {
+	Scope       string   `json:"scope"`
+	FromMs      int64    `json:"from_ms,omitempty"`
+	ToMs        int64    `json:"to_ms,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+	ExpiresIn   int      `json:"expires_in,omitempty"`
+	MaxUses     int      `json:"max_uses,omitempty"`
+}
+
 type MediaTranscodeEndpoint struct {
 	Name            string   `json:"name"`
 	OutputFormat    string   `json:"output_format"`
