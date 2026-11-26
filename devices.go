@@ -64,12 +64,71 @@ func (c *Client) UpdateDeviceStatus(ctx context.Context, id, status string) (*De
 	return decode[Device](data)
 }
 
-func (c *Client) ActivateDevice(ctx context.Context, serial string) (*Device, error) {
-	data, err := c.post(ctx, "/devices/activate", map[string]string{"serial": serial})
+// DeviceActivation is returned by ActivateDevice.
+type DeviceActivation struct {
+	DeviceToken string `json:"device_token"`
+	RecoveryKey string `json:"recovery_key"`
+	Device      Device `json:"device"`
+}
+
+// ActivateDevice activates a consumer device and returns a device token + recovery key.
+// For connect-mode products, activationCode can be empty.
+func (c *Client) ActivateDevice(ctx context.Context, serial, activationCode string) (*DeviceActivation, error) {
+	req := map[string]string{"serial": serial}
+	if activationCode != "" {
+		req["activation_code"] = activationCode
+	}
+	data, err := c.post(ctx, "/devices/activate", req)
 	if err != nil {
 		return nil, err
 	}
-	return decode[Device](data)
+	return decode[DeviceActivation](data)
+}
+
+// DeviceRecovery is returned by RecoverDevice.
+type DeviceRecovery struct {
+	DeviceToken string `json:"device_token"`
+	Device      Device `json:"device"`
+}
+
+// RecoverDevice mints a new device token using the recovery key (invalidates the old token).
+func (c *Client) RecoverDevice(ctx context.Context, serial, recoveryKey string) (*DeviceRecovery, error) {
+	data, err := c.post(ctx, "/devices/recover", map[string]string{
+		"serial":       serial,
+		"recovery_key": recoveryKey,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[DeviceRecovery](data)
+}
+
+// ResetDevice clears activation so the device can be re-activated (org admin only).
+func (c *Client) ResetDevice(ctx context.Context, deviceID string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/devices/"+deviceID+"/reset", nil)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+// DeviceSessionResult is returned by CreateDeviceSession.
+type DeviceSessionResult struct {
+	SessionToken string `json:"session_token"`
+	Service      string `json:"service"`
+	Endpoint     string `json:"endpoint"`
+	ExpiresAt    string `json:"expires_at"`
+}
+
+// CreateDeviceSession creates a service session using a device token.
+// Requires the client to be configured with an anf_dev_ token.
+func (c *Client) CreateDeviceSession(ctx context.Context, service string) (*DeviceSessionResult, error) {
+	data, err := c.post(ctx, "/devices/sessions", map[string]string{"service": service})
+	if err != nil {
+		return nil, err
+	}
+	return decode[DeviceSessionResult](data)
 }
 
 // ProvisionDevice provisions via the deprecated top-level endpoint.

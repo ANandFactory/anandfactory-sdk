@@ -518,3 +518,16 @@ func (c *Client) MediaTranscodeEndpointDisable(ctx context.Context, name string)
 	})
 	return err
 }
+
+// MediaStreamSession returns the WebSocket endpoint URL and session token for
+// streaming media to the given device. Use with the stream sub-package:
+//
+//	provider := stream.ClientAdapter{SessionFunc: client.MediaStreamSession}
+//	conn, err := stream.Dial(ctx, &provider, "OMI-SERIAL", nil)
+func (c *Client) MediaStreamSession(ctx context.Context, rootID string) (endpoint, token string, err error) {
+	sess, err := c.ensureMediaSession(ctx, rootID)
+	if err != nil {
+		return "", "", err
+	}
+	return sess.Endpoint, sess.Token, nil
+}
