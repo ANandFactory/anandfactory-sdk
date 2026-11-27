@@ -348,6 +348,44 @@ func (c *Client) DeleteFirmwareRule(ctx context.Context, firmwareID string, inde
 	return c.del(ctx, "/firmware/"+firmwareID+"/rules/"+strconv.Itoa(index))
 }
 
+func (c *Client) UploadFirmwareBinary(ctx context.Context, firmwareID, filePath string) (*json.RawMessage, error) {
+	data, err := c.uploadFile(ctx, "/firmware/"+firmwareID+"/binary", "binary", filePath, nil)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+// --- Firmware Device Operations ---
+
+func (c *Client) CheckFirmwareForDevice(ctx context.Context, fields map[string]any) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/devices/firmware/check", fields)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) ListAvailableFirmware(ctx context.Context) (*json.RawMessage, error) {
+	data, err := c.get(ctx, "/devices/firmware")
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) ReportFirmwareUpdate(ctx context.Context, report map[string]any) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/devices/firmware/report", report)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
 // --- Firmware Files ---
 
 type FirmwareFile struct {
