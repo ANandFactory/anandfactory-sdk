@@ -348,21 +348,6 @@ func (c *Client) DeleteFirmwareRule(ctx context.Context, firmwareID string, inde
 	return c.del(ctx, "/firmware/"+firmwareID+"/rules/"+strconv.Itoa(index))
 }
 
-func (c *Client) AddFirmwareMeta(ctx context.Context, firmwareID, key, value, valueType string) (*json.RawMessage, error) {
-	data, err := c.post(ctx, "/firmware/"+firmwareID+"/meta", map[string]string{
-		"key": key, "value": value, "type": valueType,
-	})
-	if err != nil {
-		return nil, err
-	}
-	raw := json.RawMessage(data)
-	return &raw, nil
-}
-
-func (c *Client) DeleteFirmwareMeta(ctx context.Context, firmwareID, key string) error {
-	return c.del(ctx, "/firmware/"+firmwareID+"/meta/"+key)
-}
-
 // --- Firmware Files ---
 
 type FirmwareFile struct {
