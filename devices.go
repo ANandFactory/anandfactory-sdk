@@ -152,3 +152,165 @@ func (c *Client) GetHardwareIDTemplates(ctx context.Context) ([]json.RawMessage,
 	}
 	return templates, nil
 }
+
+// --- Device Groups ---
+
+type DeviceGroup struct {
+	ID          string `json:"id"`
+	OrgID       string `json:"org_id"`
+	ProductID   string `json:"product_id"`
+	Name        string `json:"name"`
+	MemberCount int64  `json:"member_count,omitempty"`
+	CreatedAt   string `json:"created_at"`
+}
+
+func (c *Client) ListDeviceGroups(ctx context.Context, productID string) ([]DeviceGroup, error) {
+	data, err := c.get(ctx, "/products/"+productID+"/device-groups")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[DeviceGroup](data)
+}
+
+func (c *Client) CreateDeviceGroup(ctx context.Context, productID, name string) (*DeviceGroup, error) {
+	data, err := c.post(ctx, "/products/"+productID+"/device-groups", map[string]string{"name": name})
+	if err != nil {
+		return nil, err
+	}
+	return decode[DeviceGroup](data)
+}
+
+func (c *Client) GetDeviceGroup(ctx context.Context, groupID string) (*json.RawMessage, error) {
+	data, err := c.get(ctx, "/device-groups/"+groupID)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) DeleteDeviceGroup(ctx context.Context, groupID string) error {
+	return c.del(ctx, "/device-groups/"+groupID)
+}
+
+func (c *Client) AddDeviceToGroup(ctx context.Context, groupID, deviceID string) error {
+	_, err := c.post(ctx, "/device-groups/"+groupID+"/members", map[string]string{"device_id": deviceID})
+	return err
+}
+
+func (c *Client) RemoveDeviceFromGroup(ctx context.Context, groupID, deviceID string) error {
+	return c.del(ctx, "/device-groups/"+groupID+"/members/"+deviceID)
+}
+
+// --- Firmware Versions ---
+
+type FirmwareVersionInfo struct {
+	ID                   string         `json:"id"`
+	ProductID            string         `json:"product_id"`
+	Version              string         `json:"version"`
+	Channel              string         `json:"channel"`
+	ArtifactHash         string         `json:"artifact_hash"`
+	ArtifactSize         int64          `json:"artifact_size"`
+	ReleaseNotes         string         `json:"release_notes"`
+	TestGroupID          string         `json:"test_group_id"`
+	TestPassThreshold    int            `json:"test_pass_threshold"`
+	FailureHaltThreshold int            `json:"failure_halt_threshold"`
+	RolloutPercent       int            `json:"rollout_percent"`
+	RolloutStage         string         `json:"rollout_stage"`
+	InstalledCount       int64          `json:"installed_count,omitempty"`
+	FailedCount          int64          `json:"failed_count,omitempty"`
+	TotalUpdates         int64          `json:"total_updates,omitempty"`
+	CreatedAt            string         `json:"created_at"`
+}
+
+type FirmwareCreateParams struct {
+	Version              string         `json:"version"`
+	Channel              string         `json:"channel,omitempty"`
+	ReleaseNotes         string         `json:"release_notes,omitempty"`
+	TestGroupID          string         `json:"test_group_id,omitempty"`
+	Compatibility        map[string]any `json:"compatibility,omitempty"`
+	TestPassThreshold    int            `json:"test_pass_threshold,omitempty"`
+	FailureHaltThreshold int            `json:"failure_halt_threshold,omitempty"`
+}
+
+func (c *Client) ListFirmwareVersions(ctx context.Context, productID string) ([]FirmwareVersionInfo, error) {
+	data, err := c.get(ctx, "/products/"+productID+"/firmware")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[FirmwareVersionInfo](data)
+}
+
+func (c *Client) CreateFirmwareVersion(ctx context.Context, productID string, params FirmwareCreateParams) (*FirmwareVersionInfo, error) {
+	data, err := c.post(ctx, "/products/"+productID+"/firmware", params)
+	if err != nil {
+		return nil, err
+	}
+	return decode[FirmwareVersionInfo](data)
+}
+
+func (c *Client) GetFirmwareVersion(ctx context.Context, firmwareID string) (*json.RawMessage, error) {
+	data, err := c.get(ctx, "/firmware/"+firmwareID)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) UpdateFirmwareVersion(ctx context.Context, firmwareID string, updates map[string]any) (*FirmwareVersionInfo, error) {
+	data, err := c.patch(ctx, "/firmware/"+firmwareID, updates)
+	if err != nil {
+		return nil, err
+	}
+	return decode[FirmwareVersionInfo](data)
+}
+
+func (c *Client) DeleteFirmwareVersion(ctx context.Context, firmwareID string) error {
+	return c.del(ctx, "/firmware/"+firmwareID)
+}
+
+func (c *Client) StartFirmwareTest(ctx context.Context, firmwareID string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/test", nil)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) PromoteFirmware(ctx context.Context, firmwareID string, rolloutPercent int) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/promote", map[string]int{"rollout_percent": rolloutPercent})
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) PauseFirmware(ctx context.Context, firmwareID, reason string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/pause", map[string]string{"reason": reason})
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) ResumeFirmware(ctx context.Context, firmwareID string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/resume", nil)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) RollbackFirmware(ctx context.Context, firmwareID string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/rollback", nil)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}

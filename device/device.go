@@ -474,7 +474,98 @@ func (d *Device) ExportStatus(ctx context.Context, rootID, taskID string) (*Expo
 	return &task, nil
 }
 
+// --- Firmware OTA ---
+
+// FirmwareCheckResult is returned by CheckFirmware.
+type FirmwareCheckResult struct {
+	UpToDate       bool            `json:"up_to_date"`
+	CurrentVersion string          `json:"current_version"`
+	Available      *FirmwareInfo   `json:"available,omitempty"`
+}
+
+// FirmwareInfo describes an available firmware version.
+type FirmwareInfo struct {
+	ID           string `json:"id"`
+	Version      string `json:"version"`
+	Channel      string `json:"channel"`
+	Hash         string `json:"hash"`
+	Size         int64  `json:"size"`
+	ReleaseNotes string `json:"release_notes"`
+	DownloadURL  string `json:"download_url"`
+}
+
+// CheckFirmware checks for available firmware updates.
+// If currentVersion is provided, the platform records it as the device's running firmware.
+func (d *Device) CheckFirmware(ctx context.Context, currentVersion string) (*FirmwareCheckResult, error) {
+	body, _ := json.Marshal(map[string]string{"firmware_version": currentVersion})
+	data, err := d.post(ctx, "/api/v1/devices/firmware/check", body)
+	if err != nil {
+		return nil, err
+	}
+	var result FirmwareCheckResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	return &result, nil
+}
+
+// FirmwareListResult is returned by ListFirmware.
+type FirmwareListResult struct {
+	CurrentVersion string         `json:"current_version"`
+	Firmware       []FirmwareInfo `json:"firmware"`
+}
+
+// ListFirmware returns all available firmware versions for manual download.
+func (d *Device) ListFirmware(ctx context.Context) (*FirmwareListResult, error) {
+	data, err := d.get(ctx, "/api/v1/devices/firmware")
+	if err != nil {
+		return nil, err
+	}
+	var result FirmwareListResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	return &result, nil
+}
+
+// DownloadFirmwareURL returns the download URL for a specific firmware version.
+// The caller should append their authorization header when downloading.
+func (d *Device) DownloadFirmwareURL(firmwareID string) string {
+	return d.baseURL + "/api/v1/devices/firmware/" + firmwareID + "/download"
+}
+
+// ReportFirmwareUpdate reports the result of a firmware update to the platform.
+// Status must be one of: downloaded, installed, failed, rolled_back.
+func (d *Device) ReportFirmwareUpdate(ctx context.Context, firmwareVersionID, status, errorMsg string) error {
+	body, _ := json.Marshal(map[string]string{
+		"firmware_version_id": firmwareVersionID,
+		"status":             status,
+		"error_message":      errorMsg,
+	})
+	_, err := d.post(ctx, "/api/v1/devices/firmware/report", body)
+	return err
+}
+
 // --- Helpers ---
+
+func (d *Device) get(ctx context.Context, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", d.baseURL+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+d.token)
+
+	resp, err := d.hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode >= 400 {
+		return nil, parseError(resp.StatusCode, data)
+	}
+	return data, nil
+}
 
 func (d *Device) post(ctx context.Context, path string, body []byte) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, "POST", d.baseURL+path, bytes.NewReader(body))
