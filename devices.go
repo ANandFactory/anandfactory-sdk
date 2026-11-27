@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"strconv"
 )
 
 func (c *Client) ListDevices(ctx context.Context, productID string, opts *ListOptions) ([]Device, error) {
@@ -313,4 +314,108 @@ func (c *Client) RollbackFirmware(ctx context.Context, firmwareID string) (*json
 	}
 	raw := json.RawMessage(data)
 	return &raw, nil
+}
+
+// --- Firmware Compatibility ---
+
+func (c *Client) SetFirmwareCompat(ctx context.Context, firmwareID, key, value, valueType string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/compat", map[string]string{
+		"key": key, "value": value, "type": valueType,
+	})
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) DeleteFirmwareCompat(ctx context.Context, firmwareID, key string) error {
+	return c.del(ctx, "/firmware/"+firmwareID+"/compat/"+key)
+}
+
+func (c *Client) AddFirmwareRule(ctx context.Context, firmwareID, field, op string, value any) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/rules", map[string]any{
+		"field": field, "op": op, "value": value,
+	})
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) DeleteFirmwareRule(ctx context.Context, firmwareID string, index int) error {
+	return c.del(ctx, "/firmware/"+firmwareID+"/rules/"+strconv.Itoa(index))
+}
+
+func (c *Client) AddFirmwareMeta(ctx context.Context, firmwareID, key, value, valueType string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/firmware/"+firmwareID+"/meta", map[string]string{
+		"key": key, "value": value, "type": valueType,
+	})
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) DeleteFirmwareMeta(ctx context.Context, firmwareID, key string) error {
+	return c.del(ctx, "/firmware/"+firmwareID+"/meta/"+key)
+}
+
+// --- Firmware Files ---
+
+type FirmwareFile struct {
+	ID          int64  `json:"id"`
+	FirmwareID  string `json:"firmware_id"`
+	Category    string `json:"category"`
+	FileName    string `json:"file_name"`
+	FilePath    string `json:"file_path"`
+	FileSize    int64  `json:"file_size"`
+	ContentHash string `json:"content_hash"`
+	Description string `json:"description"`
+	DownloadURL string `json:"download_url"`
+	CreatedAt   string `json:"created_at"`
+}
+
+func (c *Client) ListFirmwareFiles(ctx context.Context, firmwareID string) ([]FirmwareFile, error) {
+	data, err := c.get(ctx, "/firmware/"+firmwareID+"/files")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[FirmwareFile](data)
+}
+
+func (c *Client) UploadFirmwareFile(ctx context.Context, firmwareID, filePath, category, description string) (*json.RawMessage, error) {
+	extra := map[string]string{}
+	if category != "" {
+		extra["category"] = category
+	}
+	if description != "" {
+		extra["description"] = description
+	}
+	data, err := c.uploadFile(ctx, "/firmware/"+firmwareID+"/files", "file", filePath, extra)
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
+func (c *Client) DownloadFirmwareFile(ctx context.Context, fileID string, destPath string) error {
+	return c.downloadToFile(ctx, "/firmware-files/"+fileID+"/download", destPath)
+}
+
+func (c *Client) DeleteFirmwareFile(ctx context.Context, fileID string) error {
+	return c.del(ctx, "/firmware-files/"+fileID)
+}
+
+// --- Firmware Download ---
+
+func (c *Client) DownloadFirmware(ctx context.Context, firmwareID, destPath string) error {
+	return c.downloadToFile(ctx, "/firmware/"+firmwareID+"/download", destPath)
+}
+
+func (c *Client) DownloadDeviceFirmware(ctx context.Context, firmwareID, destPath string) error {
+	return c.downloadToFile(ctx, "/devices/firmware/"+firmwareID+"/download", destPath)
 }
