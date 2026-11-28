@@ -67,13 +67,13 @@ func (c *Client) UpdateDeviceStatus(ctx context.Context, id, status string) (*De
 
 // DeviceActivation is returned by ActivateDevice.
 type DeviceActivation struct {
-	DeviceToken string `json:"device_token"`
-	RecoveryKey string `json:"recovery_key"`
-	Device      Device `json:"device"`
+	Status string `json:"status"`
+	Hint   string `json:"hint,omitempty"`
+	Device Device `json:"device"`
 }
 
-// ActivateDevice activates a consumer device and returns a device token + recovery key.
-// For connect-mode products, activationCode can be empty.
+// ActivateDevice verifies a device (serial + activation code). No token is minted.
+// Use BindDevice after activation to get a device token.
 func (c *Client) ActivateDevice(ctx context.Context, serial, activationCode string) (*DeviceActivation, error) {
 	req := map[string]string{"serial": serial}
 	if activationCode != "" {
@@ -108,6 +108,7 @@ func (c *Client) RecoverDevice(ctx context.Context, serial, recoveryKey string) 
 type DeviceBind struct {
 	Status      string `json:"status"`
 	DeviceToken string `json:"device_token,omitempty"`
+	RecoveryKey string `json:"recovery_key,omitempty"`
 	BindID      string `json:"bind_id"`
 	Device      Device `json:"device"`
 }
