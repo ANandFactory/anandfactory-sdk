@@ -104,6 +104,36 @@ func (c *Client) RecoverDevice(ctx context.Context, serial, recoveryKey string) 
 	return decode[DeviceRecovery](data)
 }
 
+// DeviceBind is returned by BindDevice.
+type DeviceBind struct {
+	Status      string `json:"status"`
+	DeviceToken string `json:"device_token,omitempty"`
+	BindID      string `json:"bind_id"`
+	Device      Device `json:"device"`
+}
+
+// BindDevice binds a device to a user_id, minting a new device token (old token invalidated).
+func (c *Client) BindDevice(ctx context.Context, serial, bindID string) (*DeviceBind, error) {
+	data, err := c.post(ctx, "/devices/bind", map[string]string{
+		"serial":  serial,
+		"bind_id": bindID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return decode[DeviceBind](data)
+}
+
+// UnbindDevice clears the binding and invalidates the device token.
+func (c *Client) UnbindDevice(ctx context.Context, serial string) (*json.RawMessage, error) {
+	data, err := c.post(ctx, "/devices/unbind", map[string]string{"serial": serial})
+	if err != nil {
+		return nil, err
+	}
+	raw := json.RawMessage(data)
+	return &raw, nil
+}
+
 // ResetDevice clears activation so the device can be re-activated (org admin only).
 func (c *Client) ResetDevice(ctx context.Context, deviceID string) (*json.RawMessage, error) {
 	data, err := c.post(ctx, "/devices/"+deviceID+"/reset", nil)

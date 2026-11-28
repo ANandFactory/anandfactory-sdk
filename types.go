@@ -117,6 +117,7 @@ type Device struct {
 	PersistentIDType string            `json:"persistent_id_type"`
 	Serial           string            `json:"serial,omitempty"`
 	ActivationCode   string            `json:"activation_code,omitempty"`
+	BindID           string            `json:"bind_id,omitempty"`
 	ProductID        string            `json:"product_id"`
 	RevisionID       string            `json:"revision_id"`
 	Status           string            `json:"status"`
