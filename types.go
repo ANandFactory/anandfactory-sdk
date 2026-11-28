@@ -594,6 +594,25 @@ type MediaTranscodeEndpointCreateRequest struct {
 	DownstreamURL   string   `json:"downstream_url,omitempty"`
 }
 
+type MediaRecording struct {
+	RecordingID string  `json:"recording_id"`
+	DeviceID    string  `json:"device_id"`
+	Status      string  `json:"status"`
+	StartMs     int64   `json:"start_ms"`
+	EndMs       int64   `json:"end_ms"`
+	DurationMs  int64   `json:"duration_ms"`
+	EntryCount  int     `json:"entry_count"`
+	LSNStart    uint64  `json:"lsn_start"`
+	LSNEnd      uint64  `json:"lsn_end"`
+	Lanes       []int   `json:"lanes"`
+	PlayURL     string  `json:"play_url"`
+}
+
+type MediaRecordingEvent struct {
+	Event string         `json:"event"`
+	Data  MediaRecording `json:"data"`
+}
+
 type MediaTranscript struct {
 	LSN        uint64 `json:"lsn"`
 	UID        string `json:"uid"`

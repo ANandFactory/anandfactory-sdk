@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 )
 
@@ -530,4 +531,98 @@ func (c *Client) MediaStreamSession(ctx context.Context, rootID string) (endpoin
 		return "", "", err
 	}
 	return sess.Endpoint, sess.Token, nil
+}
+
+func (c *Client) MediaRecordingList(ctx context.Context, rootID, status string, limit int) ([]MediaRecording, error) {
+	path := fmt.Sprintf("/services/media/recordings?root_id=%s", rootID)
+	if status != "" {
+		path += "&status=" + status
+	}
+	if limit > 0 {
+		path += fmt.Sprintf("&limit=%d", limit)
+	}
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	type resp struct {
+		Recordings []MediaRecording `json:"recordings"`
+	}
+	r, err := decode[resp](data)
+	if err != nil {
+		return nil, err
+	}
+	return r.Recordings, nil
+}
+
+func (c *Client) MediaRecordingStream(ctx context.Context, device string) (<-chan MediaRecordingEvent, func(), error) {
+	path := "/services/media/recordings/stream"
+	if device != "" {
+		path += "?device=" + device
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", c.url(path), nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Accept", "text/event-stream")
+	resp, err := c.transport.do(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil, nil, fmt.Errorf("recordings stream: %s", resp.Status)
+	}
+
+	ch := make(chan MediaRecordingEvent, 64)
+	done := make(chan struct{})
+	cancel := func() {
+		close(done)
+		resp.Body.Close()
+	}
+
+	go func() {
+		defer close(ch)
+		buf := make([]byte, 0, 4096)
+		tmp := make([]byte, 1024)
+		for {
+			n, err := resp.Body.Read(tmp)
+			if n > 0 {
+				buf = append(buf, tmp[:n]...)
+				for {
+					idx := strings.Index(string(buf), "\n\n")
+					if idx < 0 {
+						break
+					}
+					block := string(buf[:idx])
+					buf = buf[idx+2:]
+					var evtName, evtData string
+					for _, line := range strings.Split(block, "\n") {
+						if strings.HasPrefix(line, "event: ") {
+							evtName = strings.TrimPrefix(line, "event: ")
+						} else if strings.HasPrefix(line, "data: ") {
+							evtData = strings.TrimPrefix(line, "data: ")
+						}
+					}
+					if evtData == "" {
+						continue
+					}
+					var rec MediaRecording
+					if json.Unmarshal([]byte(evtData), &rec) != nil {
+						continue
+					}
+					select {
+					case ch <- MediaRecordingEvent{Event: evtName, Data: rec}:
+					case <-done:
+						return
+					}
+				}
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+
+	return ch, cancel, nil
 }
