@@ -556,10 +556,10 @@ func (c *Client) MediaRecordingList(ctx context.Context, rootID, status string, 
 }
 
 func (c *Client) MediaRecordingStream(ctx context.Context, device string) (<-chan MediaRecordingEvent, func(), error) {
-	path := "/services/media/recordings/stream"
-	if device != "" {
-		path += "?device=" + device
+	if device == "" {
+		return nil, nil, fmt.Errorf("device is required")
 	}
+	path := "/services/media/recordings/stream?device=" + device
 	req, err := http.NewRequestWithContext(ctx, "GET", c.url(path), nil)
 	if err != nil {
 		return nil, nil, err
