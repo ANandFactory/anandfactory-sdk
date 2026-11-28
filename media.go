@@ -299,39 +299,6 @@ func (c *Client) MediaShareMetrics(ctx context.Context, rootID, shareID string) 
 	return &r.Metrics, nil
 }
 
-// Recording CRUD — per-device recording management.
-
-func (c *Client) MediaRecordingList(ctx context.Context, rootID, status string) ([]MediaRecording, error) {
-	path := "/services/media/recordings?root_id=" + rootID
-	if status != "" {
-		path += "&status=" + status
-	}
-	data, err := c.get(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	type resp struct {
-		Recordings []MediaRecording `json:"recordings"`
-	}
-	r, err := decode[resp](data)
-	if err != nil {
-		return nil, err
-	}
-	return r.Recordings, nil
-}
-
-func (c *Client) MediaRecordingGet(ctx context.Context, rootID string, recordingID int64) (*MediaRecording, error) {
-	data, err := c.get(ctx, fmt.Sprintf("/services/media/recordings/%d?root_id=%s", recordingID, rootID))
-	if err != nil {
-		return nil, err
-	}
-	return decode[MediaRecording](data)
-}
-
-func (c *Client) MediaRecordingDelete(ctx context.Context, rootID string, recordingID int64) error {
-	return c.del(ctx, fmt.Sprintf("/services/media/recordings/%d?root_id=%s", recordingID, rootID))
-}
-
 func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string, error) {
 	if rootID != "" {
 		sess, err := c.ensureMediaSession(ctx, rootID)
