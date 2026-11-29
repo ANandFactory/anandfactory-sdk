@@ -430,20 +430,9 @@ type DeviceServiceUsage struct {
 	TokensRemainingMonth   int    `json:"tokens_remaining_month,omitempty"`
 }
 
-type MediaExportTask struct {
-	ID          string `json:"id"`
-	RootID      string `json:"root_id"`
-	FromMs      int64  `json:"from_ms"`
-	ToMs        int64  `json:"to_ms"`
-	Format      string `json:"format"`
-	Source      string `json:"source,omitempty"`
-	Status      string `json:"status"`
-	DownloadURL string `json:"download_url,omitempty"`
-	DurationMs  int64  `json:"duration_ms,omitempty"`
-	SizeBytes   int64  `json:"size_bytes,omitempty"`
-	Error       string `json:"error,omitempty"`
-	CreatedAt   int64  `json:"created_at,omitempty"`
-	CompletedAt int64  `json:"completed_at,omitempty"`
+type MediaDevice struct {
+	RootID    string `json:"root_id"`
+	Watermark uint64 `json:"watermark"`
 }
 
 type MediaSegment struct {
@@ -552,15 +541,6 @@ type MediaShareMetrics struct {
 	UniqueIPs     int    `json:"unique_ips"`
 	FirstAccessed *string `json:"first_accessed_at,omitempty"`
 	LastAccessed  *string `json:"last_accessed_at,omitempty"`
-}
-
-type MediaShareCreateRequest struct {
-	Scope       string   `json:"scope"`
-	FromMs      int64    `json:"from_ms,omitempty"`
-	ToMs        int64    `json:"to_ms,omitempty"`
-	Permissions []string `json:"permissions,omitempty"`
-	ExpiresIn   int      `json:"expires_in,omitempty"`
-	MaxUses     int      `json:"max_uses,omitempty"`
 }
 
 type MediaTranscodeEndpoint struct {
