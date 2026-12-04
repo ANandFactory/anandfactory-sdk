@@ -107,6 +107,9 @@ type TestRun struct {
 	Total            int       `json:"total"`
 	ElapsedS         float64   `json:"elapsed_s"`
 	HasReport        bool      `json:"has_report"`
+	HasLog           bool      `json:"has_log"`
+	ReportURL        string    `json:"report_url,omitempty"`
+	LogURL           string    `json:"log_url,omitempty"`
 	ErrorDetail      string    `json:"error_detail,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
 }
