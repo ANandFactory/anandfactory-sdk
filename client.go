@@ -507,6 +507,14 @@ func (c *Client) backgroundRenew(key, service, programID, deviceSerial string) {
 	c.createAndCacheSession(ctx, key, service, programID, deviceSerial)
 }
 
+// Prewarm creates and caches a session for the given service so the first
+// real call doesn't pay the session-creation latency.
+// service is "transcribe", "calibrate", "invoke", "media", etc.
+func (c *Client) Prewarm(ctx context.Context, service, programID, deviceSerial string) error {
+	_, err := c.ensureSession(ctx, service, programID, deviceSerial)
+	return err
+}
+
 func (c *Client) invalidateSession(token string) {
 	c.sessionMu.Lock()
 	defer c.sessionMu.Unlock()
