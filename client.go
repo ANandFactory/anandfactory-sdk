@@ -571,6 +571,14 @@ func isPermanentSessionError(err error) bool {
 }
 
 func (c *Client) doViaEndpoint(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
+	ctx, span := sdkTracer.Start(ctx, "sdk.endpoint."+method+" "+path,
+		trace.WithAttributes(
+			attribute.String("http.method", method),
+			attribute.String("http.path", path),
+			attribute.String("endpoint", sess.Endpoint),
+		))
+	defer span.End()
+
 	url := sess.Endpoint + path
 	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
@@ -584,22 +592,38 @@ func (c *Client) doViaEndpoint(ctx context.Context, sess *cachedSession, method,
 	if c.transport.userAgent != "" {
 		req.Header.Set("User-Agent", c.transport.userAgent)
 	}
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 
 	resp, err := c.transport.base.RoundTrip(req)
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		return nil, fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
+		span.RecordError(err)
 		return nil, fmt.Errorf("read response: %w", err)
 	}
+
+	span.SetAttributes(
+		attribute.Int("http.status_code", resp.StatusCode),
+		attribute.Int("http.response_size", len(data)),
+	)
+
 	if resp.StatusCode == http.StatusUnauthorized {
 		c.invalidateSession(sess.Token)
-		return nil, parseAPIError(resp, data)
+		apiErr := parseAPIError(resp, data)
+		span.RecordError(apiErr)
+		span.SetStatus(codes.Error, "401 Unauthorized")
+		return nil, apiErr
 	}
 	if resp.StatusCode >= 400 {
-		return nil, parseAPIError(resp, data)
+		apiErr := parseAPIError(resp, data)
+		span.RecordError(apiErr)
+		span.SetStatus(codes.Error, fmt.Sprintf("HTTP %d", resp.StatusCode))
+		return nil, apiErr
 	}
 	return data, nil
 }
