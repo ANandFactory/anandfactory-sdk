@@ -52,3 +52,38 @@ func (c *Client) UploadOrgLogo(ctx context.Context, orgID, filePath string) erro
 func (c *Client) DeleteOrg(ctx context.Context, id string) error {
 	return c.del(ctx, "/orgs/"+id)
 }
+
+func (c *Client) UpdateOrg(ctx context.Context, id string, updates map[string]any) error {
+	_, err := c.patch(ctx, "/orgs/"+id, updates)
+	return err
+}
+
+type OrgManufacturer struct {
+	ManufacturerOrgID   string `json:"manufacturer_org_id"`
+	ManufacturerOrgName string `json:"manufacturer_org_name"`
+	BrandOrgID          string `json:"brand_org_id"`
+	BrandOrgName        string `json:"brand_org_name"`
+	MfgCode             string `json:"mfg_code"`
+	CreatedAt           string `json:"created_at"`
+}
+
+func (c *Client) ListOrgManufacturers(ctx context.Context, orgID string) ([]OrgManufacturer, error) {
+	data, err := c.get(ctx, "/orgs/"+orgID+"/manufacturers")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[OrgManufacturer](data)
+}
+
+func (c *Client) AddOrgManufacturer(ctx context.Context, orgID, otherOrgID, role, mfgCode string) error {
+	_, err := c.post(ctx, "/orgs/"+orgID+"/manufacturers", map[string]string{
+		"other_org_id": otherOrgID,
+		"role":         role,
+		"mfg_code":     mfgCode,
+	})
+	return err
+}
+
+func (c *Client) RemoveOrgManufacturer(ctx context.Context, orgID, otherOrgID string) error {
+	return c.del(ctx, "/orgs/"+orgID+"/manufacturers/"+otherOrgID)
+}

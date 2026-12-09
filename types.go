@@ -119,6 +119,7 @@ type Device struct {
 	PersistentID     string            `json:"persistent_id"`
 	PersistentIDType string            `json:"persistent_id_type"`
 	Serial           string            `json:"serial,omitempty"`
+	TrackingCode     string            `json:"tracking_code,omitempty"`
 	ActivationCode   string            `json:"activation_code,omitempty"`
 	BindID           string            `json:"bind_id,omitempty"`
 	ProductID        string            `json:"product_id"`
@@ -133,6 +134,7 @@ type Device struct {
 type Org struct {
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
+	MfgCode   string    `json:"mfg_code,omitempty"`
 	LogoPath  string    `json:"logo_path,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
