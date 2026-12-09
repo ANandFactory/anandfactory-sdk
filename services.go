@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func (c *Client) Calibrate(ctx context.Context, providerID, programID, imagePath string, opts *CalibrateOptions) (*CalibrationResult, error) {
@@ -336,6 +339,13 @@ type TranscribeRawOptions struct {
 }
 
 func (c *Client) TranscribeRaw(ctx context.Context, providerID, programID string, frames [][]byte, opts *TranscribeRawOptions) (*TranscribeResponse, error) {
+	ctx, span := sdkTracer.Start(ctx, "sdk.transcribe_raw",
+		trace.WithAttributes(
+			attribute.String("asr.provider_id", providerID),
+			attribute.Int("asr.frame_count", len(frames)),
+		))
+	defer span.End()
+
 	if opts == nil || opts.Codec == "" || opts.SampleRate == 0 {
 		return nil, fmt.Errorf("TranscribeRaw: codec and sample_rate are required in opts")
 	}

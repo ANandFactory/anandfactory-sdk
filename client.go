@@ -30,7 +30,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 )
+
+var sdkTracer = otel.Tracer("anandfactory-sdk")
 
 // DefaultBaseURL is the production AnandFactory platform URL.
 const DefaultBaseURL = "https://platform.anandfactory.com"
@@ -238,13 +246,22 @@ func (c *Client) do(ctx context.Context, method, path string, body io.Reader, co
 }
 
 func (c *Client) doWithHeaders(ctx context.Context, method, path string, body io.Reader, contentType string, extraHeaders map[string]string) ([]byte, error) {
+	ctx, span := sdkTracer.Start(ctx, "sdk."+method+" "+path,
+		trace.WithAttributes(
+			attribute.String("http.method", method),
+			attribute.String("http.path", path),
+		))
+	defer span.End()
+
 	var bodyBytes []byte
 	if body != nil {
 		var err error
 		bodyBytes, err = io.ReadAll(body)
 		if err != nil {
+			span.RecordError(err)
 			return nil, fmt.Errorf("read request body: %w", err)
 		}
+		span.SetAttributes(attribute.Int("http.request_size", len(bodyBytes)))
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, c.url(path), bytes.NewReader(bodyBytes))
@@ -257,7 +274,7 @@ func (c *Client) doWithHeaders(ctx context.Context, method, path string, body io
 	for k, v := range extraHeaders {
 		req.Header.Set(k, v)
 	}
-	// Enable body replay on retry
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 	if bodyBytes != nil {
 		req.GetBody = func() (io.ReadCloser, error) {
 			return io.NopCloser(bytes.NewReader(bodyBytes)), nil
@@ -266,17 +283,28 @@ func (c *Client) doWithHeaders(ctx context.Context, method, path string, body io
 
 	resp, err := c.transport.do(req)
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
 		return nil, fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
+		span.RecordError(err)
 		return nil, fmt.Errorf("read response: %w", err)
 	}
 
+	span.SetAttributes(
+		attribute.Int("http.status_code", resp.StatusCode),
+		attribute.Int("http.response_size", len(data)),
+	)
+
 	if resp.StatusCode >= 400 {
-		return nil, parseAPIError(resp, data)
+		apiErr := parseAPIError(resp, data)
+		span.RecordError(apiErr)
+		span.SetStatus(codes.Error, fmt.Sprintf("HTTP %d", resp.StatusCode))
+		return nil, apiErr
 	}
 
 	return data, nil
@@ -466,6 +494,10 @@ func (c *Client) ensureSession(ctx context.Context, service, programID, deviceSe
 }
 
 func (c *Client) createAndCacheSession(ctx context.Context, key, service, programID, deviceSerial string) (*cachedSession, error) {
+	ctx, span := sdkTracer.Start(ctx, "sdk.session.create",
+		trace.WithAttributes(attribute.String("session.service", service)))
+	defer span.End()
+
 	sess, err := c.CreateServiceSession(ctx, CreateSessionRequest{
 		Service:      service,
 		ProgramID:    programID,
