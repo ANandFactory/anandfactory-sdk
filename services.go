@@ -1,7 +1,9 @@
 package anandfactory
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
 )
 
@@ -322,6 +324,51 @@ type TranscribeOptions struct {
 	StationID    string
 	DeviceID     string
 	DeviceSerial string
+}
+
+type TranscribeRawOptions struct {
+	StationID    string
+	DeviceID     string
+	DeviceSerial string
+	Codec        string // ffmpeg codec name: "opus", "aac", "pcm_s16le", etc.
+	SampleRate   int    // source sample rate in Hz
+	Channels     int    // 1 (mono) or 2 (stereo), default 1
+}
+
+func (c *Client) TranscribeRaw(ctx context.Context, providerID, programID string, frames [][]byte, opts *TranscribeRawOptions) (*TranscribeResponse, error) {
+	if opts == nil || opts.Codec == "" || opts.SampleRate == 0 {
+		return nil, fmt.Errorf("TranscribeRaw: codec and sample_rate are required in opts")
+	}
+
+	var buf bytes.Buffer
+	for _, frame := range frames {
+		if err := binary.Write(&buf, binary.LittleEndian, uint32(len(frame))); err != nil {
+			return nil, fmt.Errorf("encode frame length: %w", err)
+		}
+		buf.Write(frame)
+	}
+
+	headers := map[string]string{
+		"X-Audio-Codec":  opts.Codec,
+		"X-Sample-Rate":  fmt.Sprintf("%d", opts.SampleRate),
+		"X-Provider-ID":  providerID,
+		"X-Program-ID":   programID,
+	}
+	if opts.Channels > 0 {
+		headers["X-Channels"] = fmt.Sprintf("%d", opts.Channels)
+	}
+	if opts.StationID != "" {
+		headers["X-Station-ID"] = opts.StationID
+	}
+	if opts.DeviceID != "" {
+		headers["X-Device-ID"] = opts.DeviceID
+	}
+
+	data, err := c.doWithHeaders(ctx, "POST", "/services/transcribe-raw", &buf, "application/octet-stream", headers)
+	if err != nil {
+		return nil, err
+	}
+	return decode[TranscribeResponse](data)
 }
 
 // --- Usage & Budget ---
