@@ -88,7 +88,7 @@ func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string
 }
 
 func (c *Client) MediaPlayback(ctx context.Context, rootID string, fromMs, toMs int64) ([]byte, error) {
-	path := fmt.Sprintf("/v2/vault/%s/stream", rootID)
+	path := fmt.Sprintf("/v2/device-vault/%s/stream", rootID)
 	if fromMs > 0 || toMs > 0 {
 		path += "?"
 		if fromMs > 0 {
