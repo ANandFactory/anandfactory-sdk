@@ -14,6 +14,14 @@ func (c *Client) ListPrograms(ctx context.Context, productID string, opts *ListO
 	return decodeList[Program](data)
 }
 
+func (c *Client) ListAllPrograms(ctx context.Context, opts *ListOptions) ([]Program, error) {
+	data, err := c.get(ctx, appendListQuery("/programs", opts))
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[Program](data)
+}
+
 func (c *Client) GetProgram(ctx context.Context, id string) (*Program, error) {
 	data, err := c.get(ctx, "/programs/"+id)
 	if err != nil {

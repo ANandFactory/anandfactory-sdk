@@ -90,7 +90,14 @@ func pollBackoff(p *PollPolicy, attempt int) time.Duration {
 	return time.Duration(delay)
 }
 
-// GetTask returns a task by ID.
+func (c *Client) ListTasks(ctx context.Context, opts *ListOptions) ([]Task, error) {
+	data, err := c.get(ctx, appendListQuery("/tasks", opts))
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[Task](data)
+}
+
 func (c *Client) GetTask(ctx context.Context, id int64) (*Task, error) {
 	data, err := c.get(ctx, fmt.Sprintf("/tasks/%d", id))
 	if err != nil {

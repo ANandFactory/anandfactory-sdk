@@ -253,6 +253,12 @@ type Identity struct {
 	EmailVerified bool  `json:"email_verified,omitempty"`
 }
 
+type VerifyStatus struct {
+	Email    string `json:"email,omitempty"`
+	Verified bool   `json:"verified"`
+	Pending  bool   `json:"pending,omitempty"`
+}
+
 type BuildConfig struct {
 	Station  map[string]any   `json:"station"`
 	Programs []map[string]any `json:"programs"`

@@ -27,8 +27,8 @@ func (c *Client) CreateRevision(ctx context.Context, productID, name string) (*R
 }
 
 type RevisionUpdateParams struct {
-	Name  string `json:"name,omitempty"`
-	Stage string `json:"stage,omitempty"`
+	Name  string  `json:"name,omitempty"`
+	Stage *string `json:"stage,omitempty"`
 }
 
 func (c *Client) UpdateRevision(ctx context.Context, id string, params RevisionUpdateParams) (*Revision, error) {
@@ -37,6 +37,16 @@ func (c *Client) UpdateRevision(ctx context.Context, id string, params RevisionU
 		return nil, err
 	}
 	return decode[Revision](data)
+}
+
+func (c *Client) ArchiveRevision(ctx context.Context, id string) (*Revision, error) {
+	s := "archived"
+	return c.UpdateRevision(ctx, id, RevisionUpdateParams{Stage: &s})
+}
+
+func (c *Client) UnarchiveRevision(ctx context.Context, id string) (*Revision, error) {
+	s := ""
+	return c.UpdateRevision(ctx, id, RevisionUpdateParams{Stage: &s})
 }
 
 func (c *Client) DeleteRevision(ctx context.Context, id string) error {

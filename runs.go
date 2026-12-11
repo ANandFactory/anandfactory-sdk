@@ -33,3 +33,15 @@ func (c *Client) GetRun(ctx context.Context, stationID, runID string) (*TestRun,
 func (c *Client) GetRunLog(ctx context.Context, stationID, runID string) ([]byte, error) {
 	return c.get(ctx, "/stations/"+stationID+"/runs/"+runID+"/log")
 }
+
+func (c *Client) ListRunLogs(ctx context.Context, stationID, runID string) ([]string, error) {
+	data, err := c.get(ctx, "/stations/"+stationID+"/runs/"+runID+"/logs")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[string](data)
+}
+
+func (c *Client) GetRunLogFile(ctx context.Context, stationID, runID, name string) ([]byte, error) {
+	return c.get(ctx, "/stations/"+stationID+"/runs/"+runID+"/logs/"+name)
+}

@@ -94,6 +94,14 @@ func (c *Client) DeletePatchComment(ctx context.Context, patchID string, comment
 	return c.del(ctx, fmt.Sprintf("/patches/%s/comments/%d", patchID, commentID))
 }
 
+func (c *Client) ListPatchRuns(ctx context.Context, patchID string, opts *ListOptions) ([]TestRun, error) {
+	data, err := c.get(ctx, appendListQuery("/patches/"+patchID+"/runs", opts))
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[TestRun](data)
+}
+
 func (c *Client) LinkPatchRun(ctx context.Context, patchID, testRunID string) error {
 	_, err := c.post(ctx, "/patches/"+patchID+"/runs", map[string]string{"test_run_id": testRunID})
 	return err
