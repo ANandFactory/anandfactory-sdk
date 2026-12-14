@@ -1,8 +1,14 @@
 package anandfactory
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -129,9 +135,70 @@ func (c *Client) ReplyCaseComment(ctx context.Context, caseID, body string) (*Co
 	return decode[Comment](data)
 }
 
+func (c *Client) ReplyCaseWithFiles(ctx context.Context, caseID, body string, filePaths []string) (*Comment, error) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	w.WriteField("body", body)
+	for _, fp := range filePaths {
+		file, err := os.Open(fp)
+		if err != nil {
+			return nil, fmt.Errorf("open %s: %w", fp, err)
+		}
+		part, err := w.CreateFormFile("files", filepath.Base(fp))
+		if err != nil {
+			file.Close()
+			return nil, err
+		}
+		io.Copy(part, file)
+		file.Close()
+	}
+	w.Close()
+	data, err := c.postMultipart(ctx, "/cases/"+caseID+"/reply", w.FormDataContentType(), &buf)
+	if err != nil {
+		return nil, err
+	}
+	return decode[Comment](data)
+}
+
 func (c *Client) UpdateCaseStatus(ctx context.Context, caseID, status string) error {
 	_, err := c.patch(ctx, "/cases/"+caseID+"/status", map[string]string{"status": status})
 	return err
+}
+
+type ImportEmailResult struct {
+	CaseID           string `json:"case_id"`
+	Subject          string `json:"subject"`
+	MessagesImported int    `json:"messages_imported"`
+}
+
+func (c *Client) ImportEmailCase(ctx context.Context, threadJSONPath string, filePaths []string) (*ImportEmailResult, error) {
+	threadData, err := os.ReadFile(threadJSONPath)
+	if err != nil {
+		return nil, fmt.Errorf("read thread file: %w", err)
+	}
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	threadField, _ := w.CreateFormField("thread")
+	threadField.Write(threadData)
+	for _, fp := range filePaths {
+		file, err := os.Open(fp)
+		if err != nil {
+			return nil, fmt.Errorf("open %s: %w", fp, err)
+		}
+		part, err := w.CreateFormFile(filepath.Base(fp), filepath.Base(fp))
+		if err != nil {
+			file.Close()
+			return nil, err
+		}
+		io.Copy(part, file)
+		file.Close()
+	}
+	w.Close()
+	data, err := c.postMultipart(ctx, "/cases/import-email", w.FormDataContentType(), &buf)
+	if err != nil {
+		return nil, err
+	}
+	return decode[ImportEmailResult](data)
 }
 
 type DeviceEvent struct {
