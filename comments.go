@@ -17,6 +17,7 @@ type Comment struct {
 	Body            string              `json:"body"`
 	Attachments     []CommentAttachment `json:"attachments"`
 	ParentID        string              `json:"parent_id,omitempty"`
+	Status          string              `json:"status,omitempty"`
 	CreatedAt       time.Time           `json:"created_at"`
 	UpdatedAt       time.Time           `json:"updated_at"`
 }
@@ -64,6 +65,73 @@ func (c *Client) ListComments(ctx context.Context, entityType, entityID string, 
 
 func (c *Client) DeleteComment(ctx context.Context, id string) error {
 	return c.del(ctx, "/comments/"+id)
+}
+
+// --- Cases (threaded support cases = root comments with status) ---
+
+type CreateCaseParams struct {
+	EntityType string `json:"entity_type"`
+	EntityID   string `json:"entity_id"`
+	Body       string `json:"body"`
+}
+
+type CaseListResult struct {
+	Cases []Comment `json:"cases"`
+	Total int64     `json:"total"`
+}
+
+type CaseDetailResult struct {
+	Case    Comment   `json:"case"`
+	Replies []Comment `json:"replies"`
+}
+
+func (c *Client) CreateCase(ctx context.Context, params CreateCaseParams) (*Comment, error) {
+	data, err := c.post(ctx, "/cases", params)
+	if err != nil {
+		return nil, err
+	}
+	return decode[Comment](data)
+}
+
+func (c *Client) ListCases(ctx context.Context, entityType, entityID, status string, opts *ListOptions) (*CaseListResult, error) {
+	path := "/cases?entity_type=" + entityType + "&entity_id=" + entityID
+	if status != "" {
+		path += "&status=" + status
+	}
+	data, err := c.get(ctx, appendListQuery(path, opts))
+	if err != nil {
+		return nil, err
+	}
+	var result CaseListResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *Client) GetCase(ctx context.Context, id string, opts *ListOptions) (*CaseDetailResult, error) {
+	data, err := c.get(ctx, appendListQuery("/cases/"+id, opts))
+	if err != nil {
+		return nil, err
+	}
+	var result CaseDetailResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *Client) ReplyCaseComment(ctx context.Context, caseID, body string) (*Comment, error) {
+	data, err := c.post(ctx, "/cases/"+caseID+"/reply", map[string]string{"body": body})
+	if err != nil {
+		return nil, err
+	}
+	return decode[Comment](data)
+}
+
+func (c *Client) UpdateCaseStatus(ctx context.Context, caseID, status string) error {
+	_, err := c.patch(ctx, "/cases/"+caseID+"/status", map[string]string{"status": status})
+	return err
 }
 
 type DeviceEvent struct {
