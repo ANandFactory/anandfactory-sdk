@@ -85,3 +85,23 @@ func (c *Client) GetHardwareIDSchema(ctx context.Context, productID string) ([]H
 	}
 	return resp.Schema, nil
 }
+
+func (c *Client) ListClientTokens(ctx context.Context, productID string) ([]ClientToken, error) {
+	data, err := c.get(ctx, "/products/"+productID+"/client-tokens")
+	if err != nil {
+		return nil, err
+	}
+	return decodeList[ClientToken](data)
+}
+
+func (c *Client) CreateClientToken(ctx context.Context, productID, label string) (*ClientTokenCreated, error) {
+	data, err := c.post(ctx, "/products/"+productID+"/client-tokens", map[string]string{"label": label})
+	if err != nil {
+		return nil, err
+	}
+	return decode[ClientTokenCreated](data)
+}
+
+func (c *Client) RevokeClientToken(ctx context.Context, tokenID string) error {
+	return c.del(ctx, "/client-tokens/"+tokenID)
+}

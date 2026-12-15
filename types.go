@@ -186,22 +186,27 @@ type RevisionPatch struct {
 }
 
 type PatchFile struct {
-	ID             uint      `json:"id"`
+	ID             string    `json:"id"`
 	PatchID        string    `json:"patch_id"`
-	FileName       string    `json:"file_name"`
-	Category       string    `json:"category"`
-	FileSize       int64     `json:"file_size"`
-	ReplacesFileID *uint     `json:"replaces_file_id,omitempty"`
+	Filename       string    `json:"filename"`
+	Size           int64     `json:"size"`
+	ReplacesFileID string    `json:"replaces_file_id,omitempty"`
+	StoreKey       string    `json:"store_key,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
 }
 
 type PatchComment struct {
-	ID         uint      `json:"id"`
-	PatchID    string    `json:"patch_id"`
-	AuthorID   string    `json:"author_id"`
-	AuthorName string    `json:"author_name,omitempty"`
-	Body       string    `json:"body"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID             string    `json:"id"`
+	PatchID        string    `json:"patch_id"`
+	Author         string    `json:"author"`
+	Body           string    `json:"body"`
+	MessageID      string    `json:"message_id,omitempty"`
+	Source         string    `json:"source,omitempty"`
+	AttachmentName string    `json:"attachment_name,omitempty"`
+	AccessTokenID  string    `json:"access_token_id,omitempty"`
+	AuthorEmail    string    `json:"author_email,omitempty"`
+	AuthorVerified bool      `json:"author_verified"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 type Stats struct {
@@ -612,4 +617,22 @@ type MediaTranscript struct {
 	Text       string `json:"text"`
 	Language   string `json:"language,omitempty"`
 	DurationMs uint16 `json:"duration_ms"`
+}
+
+type ClientToken struct {
+	ID        string     `json:"id"`
+	ProductID string     `json:"product_id"`
+	OrgID     string     `json:"org_id"`
+	Label     string     `json:"label"`
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
+type ClientTokenCreated struct {
+	ID        string `json:"id"`
+	ProductID string `json:"product_id"`
+	Label     string `json:"label"`
+	Token     string `json:"token"`
+	Hint      string `json:"hint"`
 }

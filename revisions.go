@@ -10,12 +10,30 @@ func (c *Client) ListRevisions(ctx context.Context, productID string, opts *List
 	return decodeList[Revision](data)
 }
 
+type RevisionDetail struct {
+	Revision Revision       `json:"revision"`
+	Programs []Program      `json:"programs"`
+	Files    []RevisionFile `json:"files"`
+}
+
 func (c *Client) GetRevision(ctx context.Context, id string) (*Revision, error) {
 	data, err := c.get(ctx, "/revisions/"+id)
 	if err != nil {
 		return nil, err
 	}
-	return decode[Revision](data)
+	detail, err := decode[RevisionDetail](data)
+	if err != nil {
+		return nil, err
+	}
+	return &detail.Revision, nil
+}
+
+func (c *Client) GetRevisionDetail(ctx context.Context, id string) (*RevisionDetail, error) {
+	data, err := c.get(ctx, "/revisions/"+id)
+	if err != nil {
+		return nil, err
+	}
+	return decode[RevisionDetail](data)
 }
 
 func (c *Client) CreateRevision(ctx context.Context, productID, name string) (*Revision, error) {

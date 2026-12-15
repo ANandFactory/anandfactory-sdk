@@ -1,8 +1,13 @@
 package anandfactory
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"mime/multipart"
+	"os"
+	"path/filepath"
 )
 
 func (c *Client) ListPatches(ctx context.Context, revisionID string, opts *ListOptions) ([]RevisionPatch, error) {
@@ -13,12 +18,30 @@ func (c *Client) ListPatches(ctx context.Context, revisionID string, opts *ListO
 	return decodeList[RevisionPatch](data)
 }
 
+type PatchDetail struct {
+	Patch RevisionPatch `json:"patch"`
+	Files []PatchFile   `json:"files"`
+	Notes []Comment     `json:"notes"`
+}
+
 func (c *Client) GetPatch(ctx context.Context, id string) (*RevisionPatch, error) {
 	data, err := c.get(ctx, "/patches/"+id)
 	if err != nil {
 		return nil, err
 	}
-	return decode[RevisionPatch](data)
+	detail, err := decode[PatchDetail](data)
+	if err != nil {
+		return nil, err
+	}
+	return &detail.Patch, nil
+}
+
+func (c *Client) GetPatchDetail(ctx context.Context, id string) (*PatchDetail, error) {
+	data, err := c.get(ctx, "/patches/"+id)
+	if err != nil {
+		return nil, err
+	}
+	return decode[PatchDetail](data)
 }
 
 type PatchCreateParams struct {
@@ -54,10 +77,10 @@ func (c *Client) ListPatchFiles(ctx context.Context, patchID string, opts *ListO
 	return decodeList[PatchFile](data)
 }
 
-func (c *Client) UploadPatchFile(ctx context.Context, patchID, filePath string, replacesFileID *uint) (*PatchFile, error) {
+func (c *Client) UploadPatchFile(ctx context.Context, patchID, filePath string, replacesFileID *string) (*PatchFile, error) {
 	fields := map[string]string{}
 	if replacesFileID != nil {
-		fields["replaces_file_id"] = fmt.Sprintf("%d", *replacesFileID)
+		fields["replaces_file_id"] = *replacesFileID
 	}
 	data, err := c.uploadFile(ctx, "/patches/"+patchID+"/files", "file", filePath, fields)
 	if err != nil {
@@ -66,32 +89,57 @@ func (c *Client) UploadPatchFile(ctx context.Context, patchID, filePath string, 
 	return decode[PatchFile](data)
 }
 
-func (c *Client) DownloadPatchFile(ctx context.Context, patchID string, fileID uint, destPath string) error {
-	return c.downloadToFile(ctx, fmt.Sprintf("/patches/%s/files/%d/download", patchID, fileID), destPath)
+func (c *Client) DownloadPatchFile(ctx context.Context, patchID string, fileID string, destPath string) error {
+	return c.downloadToFile(ctx, "/patches/"+patchID+"/files/"+fileID+"/download", destPath)
 }
 
-func (c *Client) DeletePatchFile(ctx context.Context, patchID string, fileID uint) error {
-	return c.del(ctx, fmt.Sprintf("/patches/%s/files/%d", patchID, fileID))
+func (c *Client) DeletePatchFile(ctx context.Context, patchID string, fileID string) error {
+	return c.del(ctx, "/patches/"+patchID+"/files/"+fileID)
 }
 
-func (c *Client) ListPatchComments(ctx context.Context, patchID string, opts *ListOptions) ([]PatchComment, error) {
+func (c *Client) ListPatchComments(ctx context.Context, patchID string, opts *ListOptions) ([]Comment, error) {
 	data, err := c.get(ctx, appendListQuery("/patches/"+patchID+"/comments", opts))
 	if err != nil {
 		return nil, err
 	}
-	return decodeList[PatchComment](data)
+	return decodeList[Comment](data)
 }
 
-func (c *Client) CreatePatchComment(ctx context.Context, patchID, body string) (*PatchComment, error) {
+func (c *Client) CreatePatchComment(ctx context.Context, patchID, body string) (*Comment, error) {
 	data, err := c.post(ctx, "/patches/"+patchID+"/comments", map[string]string{"body": body})
 	if err != nil {
 		return nil, err
 	}
-	return decode[PatchComment](data)
+	return decode[Comment](data)
 }
 
-func (c *Client) DeletePatchComment(ctx context.Context, patchID string, commentID uint) error {
-	return c.del(ctx, fmt.Sprintf("/patches/%s/comments/%d", patchID, commentID))
+func (c *Client) CreatePatchCommentWithFiles(ctx context.Context, patchID, body string, filePaths []string) (*Comment, error) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	w.WriteField("body", body)
+	for _, fp := range filePaths {
+		file, err := os.Open(fp)
+		if err != nil {
+			return nil, fmt.Errorf("open %s: %w", fp, err)
+		}
+		part, err := w.CreateFormFile("files", filepath.Base(fp))
+		if err != nil {
+			file.Close()
+			return nil, err
+		}
+		io.Copy(part, file)
+		file.Close()
+	}
+	w.Close()
+	data, err := c.postMultipart(ctx, "/patches/"+patchID+"/comments", w.FormDataContentType(), &buf)
+	if err != nil {
+		return nil, err
+	}
+	return decode[Comment](data)
+}
+
+func (c *Client) DeletePatchComment(ctx context.Context, patchID string, commentID string) error {
+	return c.del(ctx, "/patches/"+patchID+"/comments/"+commentID)
 }
 
 func (c *Client) ListPatchRuns(ctx context.Context, patchID string, opts *ListOptions) ([]TestRun, error) {
