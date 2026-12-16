@@ -64,12 +64,55 @@ type CommentListResult struct {
 	Total    int64     `json:"total"`
 }
 
+type CommentResult struct {
+	Comment         Comment          `json:"comment"`
+	FileAttachments []FileAttachment `json:"file_attachments,omitempty"`
+}
+
 func (c *Client) CreateComment(ctx context.Context, params CreateCommentParams) (*Comment, error) {
 	data, err := c.post(ctx, "/comments", params)
 	if err != nil {
 		return nil, err
 	}
-	return decode[Comment](data)
+	var result CommentResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result.Comment, nil
+}
+
+func (c *Client) CreateCommentWithFiles(ctx context.Context, params CreateCommentParams, filePaths []string) (*CommentResult, error) {
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	w.WriteField("entity_type", params.EntityType)
+	w.WriteField("entity_id", params.EntityID)
+	w.WriteField("body", params.Body)
+	if params.ParentID != "" {
+		w.WriteField("parent_id", params.ParentID)
+	}
+	for _, fp := range filePaths {
+		file, err := os.Open(fp)
+		if err != nil {
+			return nil, fmt.Errorf("open %s: %w", fp, err)
+		}
+		part, err := w.CreateFormFile("files", filepath.Base(fp))
+		if err != nil {
+			file.Close()
+			return nil, err
+		}
+		io.Copy(part, file)
+		file.Close()
+	}
+	w.Close()
+	data, err := c.postMultipart(ctx, "/comments", w.FormDataContentType(), &buf)
+	if err != nil {
+		return nil, err
+	}
+	var result CommentResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 func (c *Client) ListComments(ctx context.Context, entityType, entityID string, opts *ListOptions) (*CommentListResult, error) {
@@ -124,24 +167,19 @@ type CaseDetailResult struct {
 	Participants []EmailRecipient   `json:"participants,omitempty"`
 }
 
-type CreateCaseResult struct {
-	Case            Comment          `json:"case"`
-	FileAttachments []FileAttachment `json:"file_attachments,omitempty"`
-}
-
-func (c *Client) CreateCase(ctx context.Context, params CreateCaseParams) (*CreateCaseResult, error) {
+func (c *Client) CreateCase(ctx context.Context, params CreateCaseParams) (*CommentResult, error) {
 	data, err := c.post(ctx, "/cases", params)
 	if err != nil {
 		return nil, err
 	}
-	var result CreateCaseResult
+	var result CommentResult
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-func (c *Client) CreateCaseWithFiles(ctx context.Context, params CreateCaseParams, filePaths []string) (*CreateCaseResult, error) {
+func (c *Client) CreateCaseWithFiles(ctx context.Context, params CreateCaseParams, filePaths []string) (*CommentResult, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	if params.EntityType != "" {
@@ -172,7 +210,7 @@ func (c *Client) CreateCaseWithFiles(ctx context.Context, params CreateCaseParam
 	if err != nil {
 		return nil, err
 	}
-	var result CreateCaseResult
+	var result CommentResult
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, err
 	}
@@ -207,15 +245,19 @@ func (c *Client) GetCase(ctx context.Context, id string, opts *ListOptions) (*Ca
 	return &result, nil
 }
 
-func (c *Client) ReplyCaseComment(ctx context.Context, caseID, body string) (*Comment, error) {
+func (c *Client) ReplyCaseComment(ctx context.Context, caseID, body string) (*CommentResult, error) {
 	data, err := c.post(ctx, "/cases/"+caseID+"/reply", map[string]string{"body": body})
 	if err != nil {
 		return nil, err
 	}
-	return decode[Comment](data)
+	var result CommentResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
-func (c *Client) ReplyCaseWithFiles(ctx context.Context, caseID, body string, filePaths []string) (*Comment, error) {
+func (c *Client) ReplyCaseWithFiles(ctx context.Context, caseID, body string, filePaths []string) (*CommentResult, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	w.WriteField("body", body)
@@ -237,7 +279,11 @@ func (c *Client) ReplyCaseWithFiles(ctx context.Context, caseID, body string, fi
 	if err != nil {
 		return nil, err
 	}
-	return decode[Comment](data)
+	var result CommentResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 type UpdateCaseParams struct {

@@ -3,6 +3,7 @@ package anandfactory
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -105,15 +106,19 @@ func (c *Client) ListPatchComments(ctx context.Context, patchID string, opts *Li
 	return decodeList[Comment](data)
 }
 
-func (c *Client) CreatePatchComment(ctx context.Context, patchID, body string) (*Comment, error) {
+func (c *Client) CreatePatchComment(ctx context.Context, patchID, body string) (*CommentResult, error) {
 	data, err := c.post(ctx, "/patches/"+patchID+"/comments", map[string]string{"body": body})
 	if err != nil {
 		return nil, err
 	}
-	return decode[Comment](data)
+	var result CommentResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
-func (c *Client) CreatePatchCommentWithFiles(ctx context.Context, patchID, body string, filePaths []string) (*Comment, error) {
+func (c *Client) CreatePatchCommentWithFiles(ctx context.Context, patchID, body string, filePaths []string) (*CommentResult, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	w.WriteField("body", body)
@@ -135,7 +140,11 @@ func (c *Client) CreatePatchCommentWithFiles(ctx context.Context, patchID, body 
 	if err != nil {
 		return nil, err
 	}
-	return decode[Comment](data)
+	var result CommentResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 func (c *Client) DeletePatchComment(ctx context.Context, patchID string, commentID string) error {
