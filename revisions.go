@@ -44,9 +44,49 @@ func (c *Client) CreateRevision(ctx context.Context, productID, name string) (*R
 	return decode[Revision](data)
 }
 
+type CreateRevisionFromPatchesParams struct {
+	Name           string   `json:"name"`
+	FromRevisionID string   `json:"from_revision_id"`
+	PatchIDs       []string `json:"patch_ids"`
+}
+
+type RevisionFromPatchesResult struct {
+	Revision Revision       `json:"revision"`
+	Files    []RevisionFile `json:"files"`
+}
+
+func (c *Client) CreateRevisionFromPatches(ctx context.Context, productID string, params CreateRevisionFromPatchesParams) (*RevisionFromPatchesResult, error) {
+	data, err := c.post(ctx, "/products/"+productID+"/revisions", params)
+	if err != nil {
+		return nil, err
+	}
+	return decode[RevisionFromPatchesResult](data)
+}
+
+func (c *Client) GetRevisionChangelog(ctx context.Context, id string) ([]ChangelogEntry, error) {
+	data, err := c.get(ctx, "/revisions/"+id+"/changelog")
+	if err != nil {
+		return nil, err
+	}
+	type changelogResp struct {
+		Changelog []ChangelogEntry `json:"changelog"`
+	}
+	resp, err := decode[changelogResp](data)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Changelog, nil
+}
+
+func (c *Client) LockRevision(ctx context.Context, id string) (*Revision, error) {
+	locked := true
+	return c.UpdateRevision(ctx, id, RevisionUpdateParams{Locked: &locked})
+}
+
 type RevisionUpdateParams struct {
-	Name  string  `json:"name,omitempty"`
-	Stage *string `json:"stage,omitempty"`
+	Name   string  `json:"name,omitempty"`
+	Stage  *string `json:"stage,omitempty"`
+	Locked *bool   `json:"locked,omitempty"`
 }
 
 func (c *Client) UpdateRevision(ctx context.Context, id string, params RevisionUpdateParams) (*Revision, error) {
@@ -55,6 +95,11 @@ func (c *Client) UpdateRevision(ctx context.Context, id string, params RevisionU
 		return nil, err
 	}
 	return decode[Revision](data)
+}
+
+func (c *Client) DraftRevision(ctx context.Context, id string) (*Revision, error) {
+	s := "draft"
+	return c.UpdateRevision(ctx, id, RevisionUpdateParams{Stage: &s})
 }
 
 func (c *Client) ArchiveRevision(ctx context.Context, id string) (*Revision, error) {

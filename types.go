@@ -29,12 +29,28 @@ type ProductDetail struct {
 }
 
 type Revision struct {
-	ID        string    `json:"id"`
-	ProductID string    `json:"product_id"`
-	Name      string    `json:"name"`
-	Stage     string    `json:"stage"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID             string            `json:"id"`
+	ProductID      string            `json:"product_id"`
+	Name           string            `json:"name"`
+	Stage          string            `json:"stage"`
+	Locked         bool              `json:"locked"`
+	BaseRevisionID string            `json:"base_revision_id,omitempty"`
+	Changelog      []ChangelogEntry  `json:"changelog,omitempty"`
+	AppliedPatches []string          `json:"applied_patches,omitempty"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
+}
+
+type ChangelogEntry struct {
+	Action       string `json:"action"`
+	FileName     string `json:"file_name"`
+	Category     string `json:"category"`
+	PatchID      string `json:"patch_id,omitempty"`
+	PatchSubject string `json:"patch_subject,omitempty"`
+	OldHash      string `json:"old_hash,omitempty"`
+	NewHash      string `json:"new_hash,omitempty"`
+	OldSize      int64  `json:"old_size,omitempty"`
+	NewSize      int64  `json:"new_size,omitempty"`
 }
 
 type Program struct {
@@ -149,18 +165,19 @@ type Role struct {
 }
 
 type RevisionFile struct {
-	ID          uint      `json:"id"`
-	RevisionID  string    `json:"revision_id"`
-	Category    string    `json:"category"`
-	FileName    string    `json:"file_name"`
-	FilePath    string    `json:"file_path"`
-	FileSize    int64     `json:"file_size"`
-	Part        string    `json:"part,omitempty"`
-	Phase       string    `json:"phase,omitempty"`
-	Description string    `json:"description,omitempty"`
-	ContentHash string    `json:"content_hash,omitempty"`
-	Version     int       `json:"version"`
-	CreatedAt   time.Time `json:"created_at"`
+	ID             uint      `json:"id"`
+	RevisionID     string    `json:"revision_id"`
+	FileIdentityID string    `json:"file_identity_id,omitempty"`
+	Category       string    `json:"category"`
+	FileName       string    `json:"file_name"`
+	FilePath       string    `json:"file_path"`
+	FileSize       int64     `json:"file_size"`
+	Part           string    `json:"part,omitempty"`
+	Phase          string    `json:"phase,omitempty"`
+	Description    string    `json:"description,omitempty"`
+	ContentHash    string    `json:"content_hash,omitempty"`
+	Version        int       `json:"version"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 type FileDownloadLog struct {
@@ -190,6 +207,7 @@ type PatchFile struct {
 	PatchID        string    `json:"patch_id"`
 	Filename       string    `json:"filename"`
 	Size           int64     `json:"size"`
+	ContentHash    string    `json:"content_hash,omitempty"`
 	ReplacesFileID string    `json:"replaces_file_id,omitempty"`
 	StoreKey       string    `json:"store_key,omitempty"`
 	CreatedAt      time.Time `json:"created_at"`
