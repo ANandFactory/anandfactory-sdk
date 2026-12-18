@@ -321,7 +321,7 @@ func (d *Device) HLSPlaylistURL(ctx context.Context, rootID string, fromMs, toMs
 	if err != nil {
 		return "", err
 	}
-	url := fmt.Sprintf("%s/v2/media/%s/hls/playlist.m3u8?from=%d&to=%d&token=%s",
+	url := fmt.Sprintf("%s/v1/media/%s/hls/playlist.m3u8?from=%d&to=%d&token=%s",
 		sess.Endpoint, rootID, fromMs, toMs, sess.SessionToken)
 	return url, nil
 }
@@ -343,7 +343,7 @@ func (d *Device) CreateShare(ctx context.Context, rootID string, opts ShareOptio
 	}
 
 	body, _ := json.Marshal(opts)
-	req, err := http.NewRequestWithContext(ctx, "POST", sess.Endpoint+fmt.Sprintf("/v2/media/%s/shares", rootID), bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", sess.Endpoint+fmt.Sprintf("/v1/vault/%s/shares", rootID), bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +395,7 @@ func (d *Device) ExportCreate(ctx context.Context, rootID string, fromMs, toMs i
 	body, _ := json.Marshal(map[string]any{
 		"from_ms": fromMs, "to_ms": toMs, "format": format,
 	})
-	req, err := http.NewRequestWithContext(ctx, "POST", sess.Endpoint+fmt.Sprintf("/v2/media/%s/export", rootID), bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", sess.Endpoint+fmt.Sprintf("/v1/media/%s/export", rootID), bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -424,7 +424,7 @@ func (d *Device) ExportStatus(ctx context.Context, rootID, taskID string) (*Expo
 		return nil, err
 	}
 
-	url := fmt.Sprintf("%s/v2/media/%s/export/%s", sess.Endpoint, rootID, taskID)
+	url := fmt.Sprintf("%s/v1/media/%s/export/%s", sess.Endpoint, rootID, taskID)
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err

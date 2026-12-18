@@ -58,7 +58,7 @@ func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string
 }
 
 func (c *Client) MediaPlayback(ctx context.Context, rootID string, fromMs, toMs int64) ([]byte, error) {
-	path := fmt.Sprintf("/v2/device-vault/%s/stream", rootID)
+	path := fmt.Sprintf("/v1/vault/%s/raw", rootID)
 	if fromMs > 0 || toMs > 0 {
 		path += "?"
 		if fromMs > 0 {
@@ -83,7 +83,7 @@ func (c *Client) MediaHLSPlaylistURL(ctx context.Context, rootID string, fromMs,
 	if err != nil {
 		return "", err
 	}
-	u := sess.Endpoint + fmt.Sprintf("/v2/media/%s/hls/playlist.m3u8", rootID)
+	u := sess.Endpoint + fmt.Sprintf("/v1/media/%s/hls/playlist.m3u8", rootID)
 	if fromMs > 0 || toMs > 0 {
 		u += "?"
 		if fromMs > 0 {

@@ -379,7 +379,7 @@ func TestHLSPlaylistURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hls: %v", err)
 	}
-	want := "https://media.example.com/v2/media/DEVICE-001/hls/playlist.m3u8?from=1700000000000&to=1700000060000&token=anf_sess_hls"
+	want := "https://media.example.com/v1/media/DEVICE-001/hls/playlist.m3u8?from=1700000000000&to=1700000060000&token=anf_sess_hls"
 	if url != want {
 		t.Errorf("url:\n  got:  %s\n  want: %s", url, want)
 	}
