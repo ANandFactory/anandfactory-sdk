@@ -576,37 +576,6 @@ type MediaShareMetrics struct {
 	LastAccessed  *string `json:"last_accessed_at,omitempty"`
 }
 
-type MediaTranscodeEndpoint struct {
-	Name            string   `json:"name"`
-	OutputFormat    string   `json:"output_format"`
-	OutputCodec     string   `json:"output_codec,omitempty"`
-	SampleRate      int      `json:"sample_rate,omitempty"`
-	Channels        int      `json:"channels,omitempty"`
-	Bitrate         string   `json:"bitrate,omitempty"`
-	ChunkDurationMs int      `json:"chunk_duration_ms,omitempty"`
-	Devices         []string `json:"devices,omitempty"`
-	Lanes           []int    `json:"lanes,omitempty"`
-	DownstreamURL   string   `json:"downstream_url,omitempty"`
-	Enabled         bool     `json:"enabled"`
-	CreatedAt       string   `json:"created_at"`
-	TotalDelivered  int64    `json:"total_delivered"`
-	TotalErrors     int64    `json:"total_errors"`
-	LastDeliveryAt  string   `json:"last_delivery_at,omitempty"`
-}
-
-type MediaTranscodeEndpointCreateRequest struct {
-	Name            string   `json:"name"`
-	OutputFormat    string   `json:"output_format"`
-	OutputCodec     string   `json:"output_codec,omitempty"`
-	SampleRate      int      `json:"sample_rate,omitempty"`
-	Channels        int      `json:"channels,omitempty"`
-	Bitrate         string   `json:"bitrate,omitempty"`
-	ChunkDurationMs int      `json:"chunk_duration_ms,omitempty"`
-	Devices         []string `json:"devices,omitempty"`
-	Lanes           []int    `json:"lanes,omitempty"`
-	DownstreamURL   string   `json:"downstream_url,omitempty"`
-}
-
 type MediaRecording struct {
 	RecordingID string  `json:"recording_id"`
 	DeviceID    string  `json:"device_id"`
@@ -624,17 +593,6 @@ type MediaRecording struct {
 type MediaRecordingEvent struct {
 	Event string         `json:"event"`
 	Data  MediaRecording `json:"data"`
-}
-
-type MediaTranscript struct {
-	LSN        uint64 `json:"lsn"`
-	UID        string `json:"uid"`
-	RootID     string `json:"root_id"`
-	ChunkSeq   uint64 `json:"chunk_seq"`
-	RootAt     int64  `json:"root_at"`
-	Text       string `json:"text"`
-	Language   string `json:"language,omitempty"`
-	DurationMs uint16 `json:"duration_ms"`
 }
 
 type ClientToken struct {

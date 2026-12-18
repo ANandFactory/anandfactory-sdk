@@ -326,34 +326,6 @@ func (d *Device) HLSPlaylistURL(ctx context.Context, rootID string, fromMs, toMs
 	return url, nil
 }
 
-// Transcripts returns transcripts for the given device and time range.
-func (d *Device) Transcripts(ctx context.Context, rootID string, fromMs, toMs int64) ([]json.RawMessage, error) {
-	sess, err := d.Session(ctx, "media")
-	if err != nil {
-		return nil, err
-	}
-	url := fmt.Sprintf("%s/v2/media/%s/transcripts?from=%d&to=%d", sess.Endpoint, rootID, fromMs, toMs)
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+sess.SessionToken)
-
-	resp, err := d.hc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	data, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != 200 {
-		return nil, parseError(resp.StatusCode, data)
-	}
-
-	var transcripts []json.RawMessage
-	json.Unmarshal(data, &transcripts)
-	return transcripts, nil
-}
-
 // --- Share ---
 
 // ShareResult is returned by CreateShare.
