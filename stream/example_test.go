@@ -12,7 +12,7 @@ func Example() {
 	ctx := context.Background()
 
 	// Option 1: Static session (testing or external session management)
-	provider := stream.StaticSession("wss://media.example.com/stream", "anf_sess_xxx")
+	provider := stream.StaticSession("wss://media.example.com/v1/vault/ingest", "anf_sess_xxx")
 
 	// Option 2: SDK client adapter (auto-renewing sessions)
 	// provider := &stream.ClientAdapter{SessionFunc: client.MediaStreamSession}

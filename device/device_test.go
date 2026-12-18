@@ -175,7 +175,7 @@ func TestMediaStreamSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("media session: %v", err)
 	}
-	if wsURL != "wss://media.example.com/stream" {
+	if wsURL != "wss://media.example.com/v1/vault/ingest" {
 		t.Errorf("wsURL: %s", wsURL)
 	}
 	if token != "anf_sess_ws123" {
@@ -201,7 +201,7 @@ func TestMediaStreamSessionHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("media session: %v", err)
 	}
-	if wsURL != "ws://localhost:9460/stream" {
+	if wsURL != "ws://localhost:9460/v1/vault/ingest" {
 		t.Errorf("wsURL: %s", wsURL)
 	}
 }

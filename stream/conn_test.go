@@ -339,9 +339,9 @@ func TestClientAdapterEndpointConversion(t *testing.T) {
 		endpoint string
 		wantWS   string
 	}{
-		{"https", "https://media.example.com", "wss://media.example.com/stream"},
-		{"http", "http://localhost:9460", "ws://localhost:9460/stream"},
-		{"trailing slash", "https://media.example.com/", "wss://media.example.com/stream"},
+		{"https", "https://media.example.com", "wss://media.example.com/v1/vault/ingest"},
+		{"http", "http://localhost:9460", "ws://localhost:9460/v1/vault/ingest"},
+		{"trailing slash", "https://media.example.com/", "wss://media.example.com/v1/vault/ingest"},
 	}
 
 	for _, tt := range tests {

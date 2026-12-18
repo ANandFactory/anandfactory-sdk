@@ -43,7 +43,7 @@ func (c *Client) MediaStreamEndpoint(ctx context.Context, rootID string) (string
 			wsBase := sess.Endpoint
 			wsBase = strings.Replace(wsBase, "https://", "wss://", 1)
 			wsBase = strings.Replace(wsBase, "http://", "ws://", 1)
-			return wsBase + "/stream", nil
+			return wsBase + "/v1/vault/ingest", nil
 		}
 	}
 	data, err := c.get(ctx, "/services/media/stream")
