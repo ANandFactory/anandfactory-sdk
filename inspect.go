@@ -287,6 +287,31 @@ func (c *Client) InspectTraces(ctx context.Context, window string, limit int) (*
 	return decode[InspectTracesResult](data)
 }
 
+type InspectCategoryStatus struct {
+	Name       string   `json:"name"`
+	Routes     []string `json:"routes"`
+	LatencyP95 int      `json:"latency_p95_budget_ms"`
+	LatencyP99 int      `json:"latency_p99_budget_ms"`
+	ErrorPct   float64  `json:"error_pct_budget"`
+	ActualP95  float64  `json:"actual_p95_ms"`
+	ActualP99  float64  `json:"actual_p99_ms"`
+	ActualErr  float64  `json:"actual_error_pct"`
+	Status     string   `json:"status"`
+}
+
+type InspectCategoriesResult struct {
+	Kind       string                  `json:"kind"`
+	Categories []InspectCategoryStatus `json:"categories"`
+}
+
+func (c *Client) InspectCategories(ctx context.Context) (*InspectCategoriesResult, error) {
+	data, err := c.get(ctx, "/inspect/categories")
+	if err != nil {
+		return nil, err
+	}
+	return decode[InspectCategoriesResult](data)
+}
+
 func (c *Client) InspectDaily(ctx context.Context) (*InspectDailyReport, error) {
 	data, err := c.get(ctx, "/inspect/daily")
 	if err != nil {
