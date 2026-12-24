@@ -262,10 +262,15 @@ func (c *Client) InspectUptime(ctx context.Context) (*InspectUptimeResult, error
 	return decode[InspectUptimeResult](data)
 }
 
-func (c *Client) InspectSLA(ctx context.Context, window string) (*InspectSLAReport, error) {
+func (c *Client) InspectSLA(ctx context.Context, window, orgID string) (*InspectSLAReport, error) {
 	path := "/inspect/sla"
+	sep := "?"
 	if window != "" {
-		path += "?window=" + window
+		path += sep + "window=" + window
+		sep = "&"
+	}
+	if orgID != "" {
+		path += sep + "org_id=" + orgID
 	}
 	data, err := c.get(ctx, path)
 	if err != nil {
@@ -340,8 +345,12 @@ func (c *Client) InspectCategories(ctx context.Context) (*InspectCategoriesResul
 	return decode[InspectCategoriesResult](data)
 }
 
-func (c *Client) InspectDaily(ctx context.Context) (*InspectDailyReport, error) {
-	data, err := c.get(ctx, "/inspect/daily")
+func (c *Client) InspectDaily(ctx context.Context, orgID string) (*InspectDailyReport, error) {
+	path := "/inspect/daily"
+	if orgID != "" {
+		path += "?org_id=" + orgID
+	}
+	data, err := c.get(ctx, path)
 	if err != nil {
 		return nil, err
 	}
