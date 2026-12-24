@@ -287,16 +287,39 @@ func (c *Client) InspectTraces(ctx context.Context, window string, limit int) (*
 	return decode[InspectTracesResult](data)
 }
 
+type InspectCatBudget struct {
+	P50 int     `json:"p50_ms"`
+	P95 int     `json:"p95_ms"`
+	P99 int     `json:"p99_ms"`
+	Err float64 `json:"error_5xx_pct"`
+	CE  float64 `json:"error_4xx_pct,omitempty"`
+	Avl float64 `json:"availability_pct"`
+	Tmo int     `json:"timeout_ms"`
+}
+
+type InspectCatActual struct {
+	P50 float64 `json:"p50_ms"`
+	P95 float64 `json:"p95_ms"`
+	P99 float64 `json:"p99_ms"`
+	Err float64 `json:"error_5xx_pct"`
+	CE  float64 `json:"error_4xx_pct"`
+	RPS float64 `json:"req_per_sec"`
+}
+
+type InspectCatViolation struct {
+	Metric string `json:"metric"`
+	Budget string `json:"budget"`
+	Actual string `json:"actual"`
+}
+
 type InspectCategoryStatus struct {
-	Name       string   `json:"name"`
-	Routes     []string `json:"routes"`
-	LatencyP95 int      `json:"latency_p95_budget_ms"`
-	LatencyP99 int      `json:"latency_p99_budget_ms"`
-	ErrorPct   float64  `json:"error_pct_budget"`
-	ActualP95  float64  `json:"actual_p95_ms"`
-	ActualP99  float64  `json:"actual_p99_ms"`
-	ActualErr  float64  `json:"actual_error_pct"`
-	Status     string   `json:"status"`
+	Name       string                `json:"name"`
+	Persona    string                `json:"persona"`
+	Routes     []string              `json:"routes"`
+	Budget     InspectCatBudget      `json:"budget"`
+	Actual     InspectCatActual      `json:"actual"`
+	Violations []InspectCatViolation `json:"violations,omitempty"`
+	Status     string                `json:"status"`
 }
 
 type InspectCategoriesResult struct {
