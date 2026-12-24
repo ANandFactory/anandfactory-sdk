@@ -86,6 +86,11 @@ type InspectSLAReport struct {
 		P99Ms         float64 `json:"p99_ms"`
 		TotalReqs     float64 `json:"total_requests_per_sec"`
 	} `json:"api"`
+	Noise struct {
+		Scanner   float64 `json:"scanner_reqs"`
+		Crawler   float64 `json:"crawler_reqs"`
+		Unmatched float64 `json:"unmatched_reqs"`
+	} `json:"noise"`
 	Traces struct {
 		ErrorTraces int     `json:"error_traces"`
 		SlowestOp   string  `json:"slowest_operation"`
