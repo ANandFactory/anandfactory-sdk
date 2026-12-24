@@ -1,6 +1,9 @@
 package anandfactory
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 type InspectResult struct {
 	Kind  string        `json:"kind"`
@@ -65,6 +68,73 @@ type InspectUptimeEntry struct {
 	Job       string  `json:"job"`
 	StartedAt string  `json:"started_at"`
 	UptimeH   float64 `json:"uptime_hours"`
+}
+
+type InspectSLAReport struct {
+	Window       string `json:"window"`
+	Availability struct {
+		Platform float64 `json:"platform_pct"`
+		Services float64 `json:"services_pct"`
+		Vault    float64 `json:"vault_pct"`
+	} `json:"availability"`
+	API struct {
+		SuccessRate   float64 `json:"success_rate_pct"`
+		ServerErrRate float64 `json:"server_error_rate_pct"`
+		ClientErrRate float64 `json:"client_error_rate_pct"`
+		P50Ms         float64 `json:"p50_ms"`
+		P95Ms         float64 `json:"p95_ms"`
+		P99Ms         float64 `json:"p99_ms"`
+		TotalReqs     float64 `json:"total_requests_per_sec"`
+	} `json:"api"`
+	Traces struct {
+		ErrorTraces int     `json:"error_traces"`
+		SlowestOp   string  `json:"slowest_operation"`
+		SlowestMs   float64 `json:"slowest_ms"`
+	} `json:"traces"`
+	Logs struct {
+		Errors   int `json:"errors"`
+		Warnings int `json:"warnings"`
+		Panics   int `json:"panics"`
+	} `json:"logs"`
+	DB struct {
+		SlowQueries   int     `json:"slow_queries"`
+		PGErrors      int     `json:"pg_errors"`
+		LargestDBMB   float64 `json:"largest_db_mb"`
+		LargestDBName string  `json:"largest_db_name"`
+		ActiveLocks   int     `json:"active_locks"`
+	} `json:"db"`
+}
+
+type InspectLogEntry struct {
+	Time      string `json:"time"`
+	Level     string `json:"level"`
+	Method    string `json:"method,omitempty"`
+	Path      string `json:"path,omitempty"`
+	Status    int    `json:"status,omitempty"`
+	LatencyMs int    `json:"latency_ms,omitempty"`
+	Message   string `json:"msg,omitempty"`
+	Instance  string `json:"instance"`
+}
+
+type InspectLogsResult struct {
+	Kind    string            `json:"kind"`
+	Level   string            `json:"level"`
+	Count   int               `json:"count"`
+	Entries []InspectLogEntry `json:"entries"`
+}
+
+type InspectTraceEntry struct {
+	TraceID    string  `json:"trace_id"`
+	Operation  string  `json:"operation"`
+	DurationMs float64 `json:"duration_ms"`
+	Status     string  `json:"status"`
+	SpanCount  int     `json:"span_count"`
+}
+
+type InspectTracesResult struct {
+	Kind  string              `json:"kind"`
+	Count int                 `json:"count"`
+	Items []InspectTraceEntry `json:"items"`
 }
 
 func (c *Client) InspectAPITraffic(ctx context.Context) (*InspectResult, error) {
@@ -169,4 +239,34 @@ func (c *Client) InspectUptime(ctx context.Context) (*InspectUptimeResult, error
 		return nil, err
 	}
 	return decode[InspectUptimeResult](data)
+}
+
+func (c *Client) InspectSLA(ctx context.Context, window string) (*InspectSLAReport, error) {
+	path := "/inspect/sla"
+	if window != "" {
+		path += "?window=" + window
+	}
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return decode[InspectSLAReport](data)
+}
+
+func (c *Client) InspectLogs(ctx context.Context, level string, limit int) (*InspectLogsResult, error) {
+	path := fmt.Sprintf("/inspect/logs?level=%s&limit=%d", level, limit)
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return decode[InspectLogsResult](data)
+}
+
+func (c *Client) InspectTraces(ctx context.Context, window string, limit int) (*InspectTracesResult, error) {
+	path := fmt.Sprintf("/inspect/traces?window=%s&limit=%d", window, limit)
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return decode[InspectTracesResult](data)
 }
