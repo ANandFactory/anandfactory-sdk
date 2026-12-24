@@ -137,6 +137,22 @@ type InspectTracesResult struct {
 	Items []InspectTraceEntry `json:"items"`
 }
 
+type InspectDailyFinding struct {
+	Severity  string `json:"severity"`
+	Category  string `json:"category"`
+	Title     string `json:"title"`
+	Detail    string `json:"detail,omitempty"`
+	Today     string `json:"today,omitempty"`
+	Yesterday string `json:"yesterday,omitempty"`
+	Action    string `json:"action,omitempty"`
+}
+
+type InspectDailyReport struct {
+	GeneratedAt string                `json:"generated_at"`
+	Findings    []InspectDailyFinding `json:"findings"`
+	Score       int                   `json:"health_score"`
+}
+
 func (c *Client) InspectAPITraffic(ctx context.Context) (*InspectResult, error) {
 	data, err := c.get(ctx, "/inspect/api-traffic")
 	if err != nil {
@@ -269,4 +285,12 @@ func (c *Client) InspectTraces(ctx context.Context, window string, limit int) (*
 		return nil, err
 	}
 	return decode[InspectTracesResult](data)
+}
+
+func (c *Client) InspectDaily(ctx context.Context) (*InspectDailyReport, error) {
+	data, err := c.get(ctx, "/inspect/daily")
+	if err != nil {
+		return nil, err
+	}
+	return decode[InspectDailyReport](data)
 }
