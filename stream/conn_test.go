@@ -161,14 +161,16 @@ func TestDialAndSendVideo(t *testing.T) {
 	}
 	defer conn.Close()
 
-	// Send a video frame
+	// Send a video frame (H264 must start with NAL start code)
+	h264Frame := make([]byte, 2048)
+	h264Frame[0], h264Frame[1], h264Frame[2], h264Frame[3] = 0x00, 0x00, 0x00, 0x01
 	seq, err := conn.Send(ctx, &Frame{
 		MediaType:  MediaVideo,
 		Codec:      CodecH264,
 		SampleRate: 320,
 		Channels:   240,
 		DurationMs: 33,
-		Data:       make([]byte, 2048),
+		Data:       h264Frame,
 	})
 	if err != nil {
 		t.Fatalf("send: %v", err)
@@ -339,9 +341,9 @@ func TestClientAdapterEndpointConversion(t *testing.T) {
 		endpoint string
 		wantWS   string
 	}{
-		{"https", "https://media.example.com", "wss://media.example.com/v1/vault/ingest"},
-		{"http", "http://localhost:9460", "ws://localhost:9460/v1/vault/ingest"},
-		{"trailing slash", "https://media.example.com/", "wss://media.example.com/v1/vault/ingest"},
+		{"https", "https://media.example.com", "wss://media.example.com/v1/vault/ingest/device"},
+		{"http", "http://localhost:9460", "ws://localhost:9460/v1/vault/ingest/device"},
+		{"trailing slash", "https://media.example.com/", "wss://media.example.com/v1/vault/ingest/device"},
 	}
 
 	for _, tt := range tests {

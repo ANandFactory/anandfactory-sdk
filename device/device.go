@@ -207,7 +207,7 @@ func (d *Device) MediaStreamSession(ctx context.Context, rootID string) (wsURL, 
 	wsBase := sess.Endpoint
 	wsBase = strings.Replace(wsBase, "https://", "wss://", 1)
 	wsBase = strings.Replace(wsBase, "http://", "ws://", 1)
-	return wsBase + "/v1/vault/ingest", sess.SessionToken, nil
+	return wsBase + "/v1/vault/ingest/" + rootID, sess.SessionToken, nil
 }
 
 // --- Transcribe ---

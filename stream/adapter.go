@@ -25,8 +25,9 @@ func (a *ClientAdapter) MediaStreamSession(ctx context.Context, rootID string) (
 	wsBase := endpoint
 	wsBase = strings.Replace(wsBase, "https://", "wss://", 1)
 	wsBase = strings.Replace(wsBase, "http://", "ws://", 1)
-	if !strings.HasSuffix(wsBase, "/v1/vault/ingest") {
-		wsBase = strings.TrimRight(wsBase, "/") + "/v1/vault/ingest"
+	wsBase = strings.TrimRight(wsBase, "/")
+	if !strings.Contains(wsBase, "/v1/vault/ingest") {
+		wsBase += "/v1/vault/ingest/" + rootID
 	}
 
 	return wsBase, tok, nil
