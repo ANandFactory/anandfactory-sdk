@@ -111,6 +111,38 @@ func ParseFrame(data []byte) (*Frame, error) {
 	}, nil
 }
 
+// ValidateVideoFrame checks that a video frame's data is well-formed for its codec.
+// H264/H265: data must start with an Annex B NAL start code (0x000001 or 0x00000001).
+// MJPEG: data must start with JPEG SOI marker (0xFFD8).
+// Returns nil for audio frames.
+func ValidateVideoFrame(f *Frame) error {
+	if f.MediaType != MediaVideo {
+		return nil
+	}
+	switch f.Codec {
+	case CodecH264, CodecH265:
+		if !hasNALStartCode(f.Data) {
+			return &FrameError{Reason: "h264/h265 frame must start with NAL start code (00 00 00 01 or 00 00 01)"}
+		}
+	case CodecMJPEG:
+		if len(f.Data) < 2 || f.Data[0] != 0xFF || f.Data[1] != 0xD8 {
+			return &FrameError{Reason: "mjpeg frame must start with JPEG SOI marker (FF D8)"}
+		}
+	}
+	return nil
+}
+
+// hasNALStartCode checks for Annex B start code at the beginning of data.
+func hasNALStartCode(data []byte) bool {
+	if len(data) >= 4 && data[0] == 0 && data[1] == 0 && data[2] == 0 && data[3] == 1 {
+		return true
+	}
+	if len(data) >= 3 && data[0] == 0 && data[1] == 0 && data[2] == 1 {
+		return true
+	}
+	return false
+}
+
 // FrameError describes a frame parsing failure.
 type FrameError struct {
 	Reason string

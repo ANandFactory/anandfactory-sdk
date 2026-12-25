@@ -181,6 +181,47 @@ func TestFrameEmptyData(t *testing.T) {
 	}
 }
 
+func TestValidateVideoFrame(t *testing.T) {
+	t.Parallel()
+
+	t.Run("H264_valid", func(t *testing.T) {
+		f := &Frame{MediaType: MediaVideo, Codec: CodecH264, Data: []byte{0, 0, 0, 1, 0x67}}
+		if err := ValidateVideoFrame(f); err != nil {
+			t.Errorf("valid H264 rejected: %v", err)
+		}
+	})
+	t.Run("H264_3byte_startcode", func(t *testing.T) {
+		f := &Frame{MediaType: MediaVideo, Codec: CodecH264, Data: []byte{0, 0, 1, 0x67}}
+		if err := ValidateVideoFrame(f); err != nil {
+			t.Errorf("valid H264 3-byte startcode rejected: %v", err)
+		}
+	})
+	t.Run("H264_invalid", func(t *testing.T) {
+		f := &Frame{MediaType: MediaVideo, Codec: CodecH264, Data: []byte{0xFF, 0xD8}}
+		if err := ValidateVideoFrame(f); err == nil {
+			t.Error("invalid H264 accepted")
+		}
+	})
+	t.Run("MJPEG_valid", func(t *testing.T) {
+		f := &Frame{MediaType: MediaVideo, Codec: CodecMJPEG, Data: []byte{0xFF, 0xD8, 0xFF}}
+		if err := ValidateVideoFrame(f); err != nil {
+			t.Errorf("valid MJPEG rejected: %v", err)
+		}
+	})
+	t.Run("MJPEG_invalid", func(t *testing.T) {
+		f := &Frame{MediaType: MediaVideo, Codec: CodecMJPEG, Data: []byte{0, 0, 0, 1}}
+		if err := ValidateVideoFrame(f); err == nil {
+			t.Error("invalid MJPEG accepted")
+		}
+	})
+	t.Run("Audio_skipped", func(t *testing.T) {
+		f := &Frame{MediaType: MediaAudio, Codec: CodecOpus, Data: []byte{0x01}}
+		if err := ValidateVideoFrame(f); err != nil {
+			t.Errorf("audio frame rejected: %v", err)
+		}
+	})
+}
+
 func BenchmarkMarshal(b *testing.B) {
 	f := &Frame{
 		ChunkSeq:    1,

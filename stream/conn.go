@@ -221,9 +221,16 @@ func (c *Conn) connect(ctx context.Context) error {
 
 // Send encodes and transmits a frame. Returns the assigned chunk_seq.
 // The frame's ChunkSeq field is set automatically (monotonically increasing).
+// Video frames are validated before sending: H264/H265 must start with a NAL
+// start code, MJPEG must start with SOI. This ensures each WS frame carries
+// a complete, decodable unit.
 func (c *Conn) Send(ctx context.Context, f *Frame) (uint64, error) {
 	if c.closed.Load() {
 		return 0, ErrClosed
+	}
+
+	if err := ValidateVideoFrame(f); err != nil {
+		return 0, err
 	}
 
 	seq := c.seq.Add(1)
