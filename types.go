@@ -155,6 +155,35 @@ type Org struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type OrgStorageConfig struct {
+	Configured bool   `json:"configured"`
+	ID         string `json:"id,omitempty"`
+	OrgID      string `json:"org_id,omitempty"`
+	Provider   string `json:"provider,omitempty"`
+	Bucket     string `json:"bucket,omitempty"`
+	Region     string `json:"region,omitempty"`
+	CDNURL     string `json:"cdn_url,omitempty"`
+	Status     string `json:"status,omitempty"`
+	CreatedAt  string `json:"created_at,omitempty"`
+	UpdatedAt  string `json:"updated_at,omitempty"`
+}
+
+type OrgStorageSetRequest struct {
+	Provider       string `json:"provider"`
+	Bucket         string `json:"bucket"`
+	Region         string `json:"region,omitempty"`
+	CDNURL         string `json:"cdn_url,omitempty"`
+	CDNSignKey     string `json:"cdn_sign_key,omitempty"`
+	GCSCredentials string `json:"gcs_credentials,omitempty"`
+	S3AccessKey    string `json:"s3_access_key,omitempty"`
+	S3SecretKey    string `json:"s3_secret_key,omitempty"`
+}
+
+type OrgStorageTestResult struct {
+	Status string `json:"status"`
+	Error  string `json:"error,omitempty"`
+}
+
 type Role struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`

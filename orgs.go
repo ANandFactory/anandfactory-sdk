@@ -87,3 +87,28 @@ func (c *Client) AddOrgManufacturer(ctx context.Context, orgID, otherOrgID, role
 func (c *Client) RemoveOrgManufacturer(ctx context.Context, orgID, otherOrgID string) error {
 	return c.del(ctx, "/orgs/"+orgID+"/manufacturers/"+otherOrgID)
 }
+
+func (c *Client) GetOrgStorage(ctx context.Context, orgID string) (*OrgStorageConfig, error) {
+	data, err := c.get(ctx, "/orgs/"+orgID+"/storage")
+	if err != nil {
+		return nil, err
+	}
+	return decode[OrgStorageConfig](data)
+}
+
+func (c *Client) SetOrgStorage(ctx context.Context, orgID string, req OrgStorageSetRequest) error {
+	_, err := c.put(ctx, "/orgs/"+orgID+"/storage", req)
+	return err
+}
+
+func (c *Client) DeleteOrgStorage(ctx context.Context, orgID string) error {
+	return c.del(ctx, "/orgs/"+orgID+"/storage")
+}
+
+func (c *Client) TestOrgStorage(ctx context.Context, orgID string) (*OrgStorageTestResult, error) {
+	data, err := c.post(ctx, "/orgs/"+orgID+"/storage/test", nil)
+	if err != nil {
+		return nil, err
+	}
+	return decode[OrgStorageTestResult](data)
+}
