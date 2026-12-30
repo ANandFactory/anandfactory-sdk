@@ -162,7 +162,10 @@ type OrgStorageConfig struct {
 	Provider   string `json:"provider,omitempty"`
 	Bucket     string `json:"bucket,omitempty"`
 	Region     string `json:"region,omitempty"`
+	AuthMethod string `json:"auth_method,omitempty"`
 	CDNURL     string `json:"cdn_url,omitempty"`
+	RoleARN    string `json:"role_arn,omitempty"`
+	ExternalID string `json:"external_id,omitempty"`
 	Status     string `json:"status,omitempty"`
 	CreatedAt  string `json:"created_at,omitempty"`
 	UpdatedAt  string `json:"updated_at,omitempty"`
@@ -172,11 +175,14 @@ type OrgStorageSetRequest struct {
 	Provider       string `json:"provider"`
 	Bucket         string `json:"bucket"`
 	Region         string `json:"region,omitempty"`
+	AuthMethod     string `json:"auth_method,omitempty"`
 	CDNURL         string `json:"cdn_url,omitempty"`
 	CDNSignKey     string `json:"cdn_sign_key,omitempty"`
 	GCSCredentials string `json:"gcs_credentials,omitempty"`
 	S3AccessKey    string `json:"s3_access_key,omitempty"`
 	S3SecretKey    string `json:"s3_secret_key,omitempty"`
+	RoleARN        string `json:"role_arn,omitempty"`
+	ExternalID     string `json:"external_id,omitempty"`
 }
 
 type OrgStorageTestResult struct {
