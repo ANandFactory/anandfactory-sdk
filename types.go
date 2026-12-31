@@ -190,17 +190,9 @@ type OrgStorageTestResult struct {
 	Error  string `json:"error,omitempty"`
 }
 
-type StorageKeyEntry struct {
-	Key       string    `json:"key"`
-	Location  string    `json:"location"`
-	SizeBytes int64     `json:"size_bytes"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
-type OrgStorageFailoverStatus struct {
-	Entries    []StorageKeyEntry `json:"entries"`
-	Pending    int64             `json:"pending"`
-	TotalBytes int64            `json:"total_bytes"`
+type OrgStorageStatus struct {
+	Pending   int64 `json:"pending"`
+	TotalKeys int64 `json:"total_keys"`
 }
 
 type OrgStorageMigrateResult struct {
