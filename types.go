@@ -190,16 +190,23 @@ type OrgStorageTestResult struct {
 	Error  string `json:"error,omitempty"`
 }
 
-type FailoverEntry struct {
-	Key       string     `json:"key"`
-	Synced    bool       `json:"synced"`
-	CreatedAt time.Time  `json:"created_at"`
-	SyncedAt  *time.Time `json:"synced_at,omitempty"`
+type StorageKeyEntry struct {
+	Key       string    `json:"key"`
+	Location  string    `json:"location"`
+	SizeBytes int64     `json:"size_bytes"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type OrgStorageFailoverStatus struct {
-	Entries []FailoverEntry `json:"entries"`
-	Pending int64           `json:"pending"`
+	Entries    []StorageKeyEntry `json:"entries"`
+	Pending    int64             `json:"pending"`
+	TotalBytes int64            `json:"total_bytes"`
+}
+
+type OrgStorageMigrateResult struct {
+	Status  string `json:"status"`
+	Pending int64  `json:"pending"`
+	TaskID  int64  `json:"task_id,omitempty"`
 }
 
 type Role struct {

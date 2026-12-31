@@ -124,3 +124,11 @@ func (c *Client) GetOrgStorageFailover(ctx context.Context, orgID string, pendin
 	}
 	return decode[OrgStorageFailoverStatus](data)
 }
+
+func (c *Client) MigrateOrgStorage(ctx context.Context, orgID string) (*OrgStorageMigrateResult, error) {
+	data, err := c.post(ctx, "/orgs/"+orgID+"/storage/migrate", nil)
+	if err != nil {
+		return nil, err
+	}
+	return decode[OrgStorageMigrateResult](data)
+}
