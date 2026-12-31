@@ -190,6 +190,18 @@ type OrgStorageTestResult struct {
 	Error  string `json:"error,omitempty"`
 }
 
+type FailoverEntry struct {
+	Key       string     `json:"key"`
+	Synced    bool       `json:"synced"`
+	CreatedAt time.Time  `json:"created_at"`
+	SyncedAt  *time.Time `json:"synced_at,omitempty"`
+}
+
+type OrgStorageFailoverStatus struct {
+	Entries []FailoverEntry `json:"entries"`
+	Pending int64           `json:"pending"`
+}
+
 type Role struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`

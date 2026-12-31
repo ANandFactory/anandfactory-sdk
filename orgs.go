@@ -112,3 +112,15 @@ func (c *Client) TestOrgStorage(ctx context.Context, orgID string) (*OrgStorageT
 	}
 	return decode[OrgStorageTestResult](data)
 }
+
+func (c *Client) GetOrgStorageFailover(ctx context.Context, orgID string, pendingOnly bool) (*OrgStorageFailoverStatus, error) {
+	path := "/orgs/" + orgID + "/storage/failover"
+	if pendingOnly {
+		path += "?pending=true"
+	}
+	data, err := c.get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	return decode[OrgStorageFailoverStatus](data)
+}
