@@ -32,9 +32,9 @@ mirror: ## Push to GitHub mirror
 	@echo "✓ Mirrored to github.com/ANandFactory/anandfactory-sdk"
 
 release: check tag ## Check + tag + GitHub Release (usage: make release V=v0.2.0)
-	@TOKEN=$$(grep 'anandfactory-sdk' ~/.git-credentials-beastoin | sed 's|https://[^:]*:\([^@]*\)@.*|\1|') && \
+	@test -n "$$GH_TOKEN" || (echo "set GH_TOKEN to a GitHub PAT with repo scope" && exit 1) && \
 	curl -sf -X POST \
-	  -H "Authorization: Bearer $$TOKEN" \
+	  -H "Authorization: Bearer $$GH_TOKEN" \
 	  -H "Accept: application/vnd.github+json" \
 	  "https://api.github.com/repos/$(REPO)/releases" \
 	  -d '{"tag_name":"$(V)","name":"$(V)","body":"Go SDK release $(V).\n\n## Install\n```\ngo get anandfactory/sdk@$(V)\n```","draft":false,"prerelease":false}' \
