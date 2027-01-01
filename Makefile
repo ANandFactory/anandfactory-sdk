@@ -1,4 +1,6 @@
-.PHONY: check test vet fmt tag help
+REPO := ANandFactory/anandfactory-sdk
+
+.PHONY: check test vet fmt tag release help
 
 help: ## Show this help
 	@grep -E '^[a-z].*:.*##' $(MAKEFILE_LIST) | sort | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -23,3 +25,13 @@ tag: ## Tag a new version (usage: make tag V=v0.2.0)
 	git tag $(V)
 	git push origin $(V)
 	@echo "tagged $(V)"
+
+release: check tag ## Check + tag + GitHub Release (usage: make release V=v0.2.0)
+	@TOKEN=$$(grep 'anandfactory-sdk' ~/.git-credentials-beastoin | sed 's|https://[^:]*:\([^@]*\)@.*|\1|') && \
+	curl -sf -X POST \
+	  -H "Authorization: Bearer $$TOKEN" \
+	  -H "Accept: application/vnd.github+json" \
+	  "https://api.github.com/repos/$(REPO)/releases" \
+	  -d '{"tag_name":"$(V)","name":"$(V)","body":"Go SDK release $(V).\n\n## Install\n```\ngo get anandfactory/sdk@$(V)\n```","draft":false,"prerelease":false}' \
+	  > /dev/null && \
+	echo "released $(V) → https://github.com/$(REPO)/releases/tag/$(V)"
