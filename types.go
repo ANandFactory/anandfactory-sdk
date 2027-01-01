@@ -323,9 +323,21 @@ type Identity struct {
 }
 
 type VerifyStatus struct {
-	Email    string `json:"email,omitempty"`
-	Verified bool   `json:"verified"`
-	Pending  bool   `json:"pending,omitempty"`
+	Email      string `json:"email,omitempty"`
+	Verified   bool   `json:"verified"`
+	VerifyCode string `json:"verify_code,omitempty"`
+	Mailto     string `json:"mailto,omitempty"`
+}
+
+type LoginRequest struct {
+	Code   string `json:"code"`
+	Mailto string `json:"mailto,omitempty"`
+	Hint   string `json:"hint,omitempty"`
+}
+
+type LoginCheck struct {
+	Ready bool   `json:"ready"`
+	Token string `json:"token,omitempty"`
 }
 
 type BuildConfig struct {
