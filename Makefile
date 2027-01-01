@@ -1,6 +1,6 @@
 REPO := ANandFactory/anandfactory-sdk
 
-.PHONY: check test vet fmt tag release help
+.PHONY: check test vet fmt tag release mirror help
 
 help: ## Show this help
 	@grep -E '^[a-z].*:.*##' $(MAKEFILE_LIST) | sort | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -25,6 +25,11 @@ tag: ## Tag a new version (usage: make tag V=v0.2.0)
 	git tag $(V)
 	git push origin $(V)
 	@echo "tagged $(V)"
+
+mirror: ## Push to GitHub mirror
+	git push github --all
+	git push github --tags
+	@echo "✓ Mirrored to github.com/ANandFactory/anandfactory-sdk"
 
 release: check tag ## Check + tag + GitHub Release (usage: make release V=v0.2.0)
 	@TOKEN=$$(grep 'anandfactory-sdk' ~/.git-credentials-beastoin | sed 's|https://[^:]*:\([^@]*\)@.*|\1|') && \
