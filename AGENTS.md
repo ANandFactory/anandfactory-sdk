@@ -14,7 +14,8 @@ Go SDK for the AnandFactory device lifecycle platform. Two audiences: platform o
 
 - WS path: `/v1/vault/ingest/{rootID}` — rootID in URL is required for origin routing.
 - HELLO fields: `root_id`, `uid`, `relay_id`, `lane` (0=audio, 10=video), `safe_seq`, `suppress_soft_ack`.
-- Frame format: 1-byte header (codec<<4 | flags) + payload. Codecs: Opus=1, PCM16=2, H264=3, H265=4, MJPEG=5.
+- Frame format: 41-byte LE header + payload. Header: version(1) + CRC32(4) + chunkSeq(8) + rootAt(8) + relayAt(8) + mediaType(1) + codec(1) + sampleRate(2) + channels(1) + durationMs(2) + liveOrdinal(4) + flags(1). CRC32 covers bytes[5:].
+- Codecs: Opus=0, OpusFS320=1, PCM16=2, H264=16, H265=17, MJPEG=18.
 - Ack protocol: server sends `{"ack": seq}` (soft) and `{"durable_ack": seq}` (persisted). Client tracks `safe_seq` for resume.
 - HLS: `/v1/media/{rootID}/hls/playlist.m3u8`, init at `init.mp4`, segments at `seg/{range}.m4s`.
 - Shares: `POST /v1/vault/{rootID}/shares` → token. Share page at `/share/{token}`.
