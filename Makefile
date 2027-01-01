@@ -1,0 +1,25 @@
+.PHONY: check test vet fmt tag help
+
+help: ## Show this help
+	@grep -E '^[a-z].*:.*##' $(MAKEFILE_LIST) | sort | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+
+check: vet test ## Vet + test all packages
+
+vet: ## Run go vet on all packages
+	go vet ./...
+	cd device && go vet ./...
+	cd stream && go vet ./...
+
+test: ## Run tests on all packages
+	go test ./...
+	cd device && go test ./...
+	cd stream && go test ./...
+
+fmt: ## Format all Go files
+	gofmt -w *.go device/*.go stream/*.go
+
+tag: ## Tag a new version (usage: make tag V=v0.2.0)
+	@test -n "$(V)" || (echo "usage: make tag V=v0.2.0" && exit 1)
+	git tag $(V)
+	git push origin $(V)
+	@echo "tagged $(V)"
