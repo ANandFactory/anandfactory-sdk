@@ -211,6 +211,22 @@ func (c *Client) DeleteServiceProvider(ctx context.Context, id string) error {
 	return c.del(ctx, fmt.Sprintf("/services/providers/%s", id))
 }
 
+func (c *Client) GetProviderHealth(ctx context.Context, id string) (*map[string]any, error) {
+	data, err := c.get(ctx, fmt.Sprintf("/services/providers/%s/health", id))
+	if err != nil {
+		return nil, err
+	}
+	return decode[map[string]any](data)
+}
+
+func (c *Client) ScaleProvider(ctx context.Context, id string, action string) (*map[string]any, error) {
+	data, err := c.post(ctx, fmt.Sprintf("/services/providers/%s/scale", id), map[string]any{"action": action})
+	if err != nil {
+		return nil, err
+	}
+	return decode[map[string]any](data)
+}
+
 func (c *Client) GetProviderInstructions(ctx context.Context, id string, showCreds bool) (string, error) {
 	path := fmt.Sprintf("/services/providers/%s/instructions", id)
 	if showCreds {
@@ -350,19 +366,22 @@ func (c *Client) TranscribeRaw(ctx context.Context, providerID, programID string
 		return nil, fmt.Errorf("TranscribeRaw: codec and sample_rate are required in opts")
 	}
 
-	var buf bytes.Buffer
-	for _, frame := range frames {
-		if err := binary.Write(&buf, binary.LittleEndian, uint32(len(frame))); err != nil {
-			return nil, fmt.Errorf("encode frame length: %w", err)
+	encodeBody := func() (*bytes.Buffer, error) {
+		var buf bytes.Buffer
+		for _, frame := range frames {
+			if err := binary.Write(&buf, binary.LittleEndian, uint32(len(frame))); err != nil {
+				return nil, fmt.Errorf("encode frame length: %w", err)
+			}
+			buf.Write(frame)
 		}
-		buf.Write(frame)
+		return &buf, nil
 	}
 
 	headers := map[string]string{
-		"X-Audio-Codec":  opts.Codec,
-		"X-Sample-Rate":  fmt.Sprintf("%d", opts.SampleRate),
-		"X-Provider-ID":  providerID,
-		"X-Program-ID":   programID,
+		"X-Audio-Codec": opts.Codec,
+		"X-Sample-Rate": fmt.Sprintf("%d", opts.SampleRate),
+		"X-Provider-ID": providerID,
+		"X-Program-ID":  programID,
 	}
 	if opts.Channels > 0 {
 		headers["X-Channels"] = fmt.Sprintf("%d", opts.Channels)
@@ -374,7 +393,35 @@ func (c *Client) TranscribeRaw(ctx context.Context, providerID, programID string
 		headers["X-Device-ID"] = opts.DeviceID
 	}
 
-	data, err := c.doWithHeaders(ctx, "POST", "/services/transcribe-raw", &buf, "application/octet-stream", headers)
+	deviceSerial := ""
+	if opts != nil {
+		deviceSerial = opts.DeviceSerial
+	}
+
+	var data []byte
+	var err error
+	if programID != "" || deviceSerial != "" {
+		data, err = c.sessionDo(ctx, "transcribe", programID, deviceSerial, func(sess *cachedSession) ([]byte, error) {
+			buf, encErr := encodeBody()
+			if encErr != nil {
+				return nil, encErr
+			}
+			return c.doViaEndpoint(ctx, sess, "POST", "/api/v1/services/transcribe-raw", buf, "application/octet-stream", headers)
+		})
+		if err != nil {
+			buf, encErr := encodeBody()
+			if encErr != nil {
+				return nil, encErr
+			}
+			data, err = c.doWithHeaders(ctx, "POST", "/services/transcribe-raw", buf, "application/octet-stream", headers)
+		}
+	} else {
+		buf, encErr := encodeBody()
+		if encErr != nil {
+			return nil, encErr
+		}
+		data, err = c.doWithHeaders(ctx, "POST", "/services/transcribe-raw", buf, "application/octet-stream", headers)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -570,7 +570,7 @@ func isPermanentSessionError(err error) bool {
 	return false
 }
 
-func (c *Client) doViaEndpoint(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string) ([]byte, error) {
+func (c *Client) doViaEndpoint(ctx context.Context, sess *cachedSession, method, path string, body io.Reader, contentType string, extraHeaders ...map[string]string) ([]byte, error) {
 	ctx, span := sdkTracer.Start(ctx, "sdk.endpoint."+method+" "+path,
 		trace.WithAttributes(
 			attribute.String("http.method", method),
@@ -591,6 +591,11 @@ func (c *Client) doViaEndpoint(ctx context.Context, sess *cachedSession, method,
 	}
 	if c.transport.userAgent != "" {
 		req.Header.Set("User-Agent", c.transport.userAgent)
+	}
+	for _, h := range extraHeaders {
+		for k, v := range h {
+			req.Header.Set(k, v)
+		}
 	}
 	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 
